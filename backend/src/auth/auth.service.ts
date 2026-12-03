@@ -17,6 +17,8 @@ export interface AuthUser {
   role: Role;
   roleLabel: string;
   canSubmitUsulan: boolean;
+  /** Reason shown instead of Pengajuan Usulan, when the user may not submit (FR-SATKER-6). */
+  submitDenied: string | null;
 }
 
 @Injectable()
@@ -72,13 +74,15 @@ export class AuthService {
 
   async present(user: User): Promise<AuthUser> {
     const role = user.role as Role;
+    const submitDenied = await this.usulanPolicy.submitDenied(user);
     return {
       id: user.id,
       nip: user.nip,
       name: user.name,
       role,
       roleLabel: ROLE_LABELS[role],
-      canSubmitUsulan: await this.usulanPolicy.canSubmitOwn(user),
+      canSubmitUsulan: submitDenied === null,
+      submitDenied,
     };
   }
 }

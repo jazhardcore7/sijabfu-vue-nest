@@ -1,7 +1,10 @@
 <script setup lang="ts">
 import EmptyState from '../components/EmptyState.vue';
+import { useFlashStore } from '../stores/flash';
 
-defineProps<{ code: 403 | 404 }>();
+const props = defineProps<{ code: 403 | 404 }>();
+/** The reason of the refused page, when there is a specific one (FR-SATKER-6). */
+const reason = props.code === 403 ? useFlashStore().takeError() : null;
 </script>
 
 <template>
@@ -11,7 +14,7 @@ defineProps<{ code: 403 | 404 }>();
   >
     {{
       code === 403
-        ? 'Akses ditolak: halaman ini tidak tersedia untuk role Anda.'
+        ? (reason ?? 'Akses ditolak: halaman ini tidak tersedia untuk role Anda.')
         : 'Alamat yang Anda buka tidak ada.'
     }}
     <template #action>

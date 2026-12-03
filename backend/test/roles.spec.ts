@@ -13,8 +13,8 @@ import {
 } from './support/app';
 
 /**
- * No product route is limited to a role yet. These test-only routes exercise the real guards with
- * the role groups of PRD 3.2; later phases add the real routes to the matrix.
+ * These test-only routes exercise the real guards with the role groups of PRD 3.2; each phase adds
+ * its own routes to the matrix. Pengajuan also depends on the satker: see pengajuan.spec.ts.
  */
 @Controller('test')
 class RoleRoutesController {
@@ -57,6 +57,7 @@ class RoleRoutesController {
 const ALL: Role[] = ['pegawai', 'admin_satker', 'tim_jf', 'super_admin'];
 const MATRIX: [string, Role[]][] = [
   ['/api/auth/me', ALL],
+  ['/api/pelacakan', ['pegawai']],
   ['/api/test/any', ALL],
   ['/api/test/pegawai', ['pegawai']],
   ['/api/test/admin-satker', ['admin_satker']],

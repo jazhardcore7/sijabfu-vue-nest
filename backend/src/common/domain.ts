@@ -9,6 +9,11 @@ export const ROLE_LABELS = {
 } as const;
 export type Role = keyof typeof ROLE_LABELS;
 
+/** Tim Pembinaan JF and Super Admin. Admin Satker is not staff (FR-SATKER-1). */
+export function isStaff(role: string): boolean {
+  return role === 'tim_jf' || role === 'super_admin';
+}
+
 export const SATKER_LABELS = {
   pusat: 'Pusat',
   provinsi: 'Provinsi',
@@ -16,7 +21,18 @@ export const SATKER_LABELS = {
 } as const;
 export type SatkerTipe = keyof typeof SATKER_LABELS;
 
-export type StatusKey = 'verifikasi' | 'perbaikan' | 'disetujui' | 'ditetapkan' | 'selesai';
+export const STATUS_LABELS = {
+  verifikasi: 'Verifikasi',
+  perbaikan: 'Perbaikan',
+  disetujui: 'Disetujui (MS)',
+  ditetapkan: 'Ditetapkan',
+  selesai: 'Selesai',
+} as const;
+export type StatusKey = keyof typeof STATUS_LABELS;
+
+export function statusLabel(statusKey: string | null): string {
+  return statusKey === null ? 'Draf' : STATUS_LABELS[statusKey as StatusKey];
+}
 
 /** Slot keys of the eight required documents (PRD 6.2). */
 export const BERKAS_PERSYARATAN = {
@@ -29,6 +45,54 @@ export const BERKAS_PERSYARATAN = {
   pas_foto: 'Pas Foto Formal Terbaru 4x6',
   dupak: 'DUPAK / Bukti Capaian Angka Kredit Terakhir',
 } as const;
+
+/** File types and sizes are the PRD 13.5 default. */
+export const BERKAS_MAX_MB = 5;
+
+/** FR-PU-2 */
+export const JABATAN_FUNGSIONAL: readonly string[] = [
+  'Analis Anggaran',
+  'Analis Hukum',
+  'Analis Kebijakan',
+  'Analis Kerja Sama',
+  'Analis Pengelola Keuangan APBN',
+  'Analis SDM Aparatur',
+  'Apoteker',
+  'Arsiparis',
+  'Asesor SDM Aparatur',
+  'Asisten Apoteker',
+  'Asisten Statistisi',
+  'Auditor',
+  'Bidan',
+  'Dokter',
+  'Dokter Gigi',
+  'Dosen',
+  'Penata Laksana Barang',
+  'Penerjemah',
+  'Pengelola Pengadaan Barang/Jasa',
+  'Pengembang Teknologi Pembelajaran',
+  'Penyuluh Hukum',
+  'Perancang Peraturan Perundang-undangan',
+  'Perawat',
+  'Perekam Medis',
+  'Perencana',
+  'Pranata Humas',
+  'Pranata Keuangan APBN',
+  'Pranata Komputer',
+  'Pranata SDM Aparatur',
+  'Pustakawan',
+  'Statistisi',
+  'Terapis Gigi dan Mulut',
+  'Widyaiswara',
+];
+
+/** FR-PU-2 */
+export const JENIS_USULAN: readonly string[] = [
+  'Uji Kompetensi Kenaikan Jenjang',
+  'Uji Kompetensi Perpindahan Jabatan Lain',
+  'Konsultasi JF',
+  'Inpassing',
+];
 
 /** BPS province codes (FR-SATKER-3). */
 export const PROVINSI: Record<string, string> = {

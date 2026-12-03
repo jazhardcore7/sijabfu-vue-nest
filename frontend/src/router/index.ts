@@ -1,8 +1,11 @@
+import type { Component } from 'vue';
 import { createRouter, type Router, type RouteRecordRaw, type RouterHistory } from 'vue-router';
 import { setUnauthorizedHandler } from '../api/http';
 import AppLayout from '../layouts/AppLayout.vue';
 import ErrorPage from '../pages/ErrorPage.vue';
 import LoginPage from '../pages/LoginPage.vue';
+import PelacakanPage from '../pages/PelacakanPage.vue';
+import PengajuanPage from '../pages/PengajuanPage.vue';
 import PlaceholderPage from '../pages/PlaceholderPage.vue';
 import SsoSimulasiPage from '../pages/SsoSimulasiPage.vue';
 import { useAuthStore, type Role } from '../stores/auth';
@@ -22,18 +25,19 @@ declare module 'vue-router' {
 const STAFF: Role[] = ['tim_jf', 'super_admin'];
 const portal = (title: string) => `Portal JF BPS RI - ${title}`;
 
-/** A page of a later phase. The server decides on access; `roles` only avoids useless pages. */
+/** The server decides on access; `roles` only avoids useless pages. Later phases add components. */
 function page(
   path: string,
   name: string,
   breadcrumb: string,
   roles?: Role[],
   title = breadcrumb,
+  component: Component = PlaceholderPage,
 ): RouteRecordRaw {
   return {
     path,
     name,
-    component: PlaceholderPage,
+    component,
     meta: { title: portal(title), breadcrumb, roles },
   };
 }
@@ -58,8 +62,15 @@ export const routes: RouteRecordRaw[] = [
       { path: '', redirect: '/dashboard' },
       page('dashboard', 'dashboard', 'Dashboard'),
       page('alur-layanan', 'alur-layanan', 'Alur Layanan'),
-      page('pengajuan', 'pengajuan', 'Pengajuan Usulan', ['pegawai']),
-      page('pelacakan-status', 'pelacakan-status', 'Pelacakan Status', ['pegawai']),
+      page('pengajuan', 'pengajuan', 'Pengajuan Usulan', ['pegawai'], undefined, PengajuanPage),
+      page(
+        'pelacakan-status',
+        'pelacakan-status',
+        'Pelacakan Status',
+        ['pegawai'],
+        undefined,
+        PelacakanPage,
+      ),
       page('satker/pengajuan', 'satker.pengajuan.index', 'Pengajuan Usulan', ['admin_satker']),
       page('satker/pelacakan', 'satker.pelacakan.index', 'Pelacakan Status', ['admin_satker']),
       page('verifikasi', 'verifikasi.index', 'Verifikasi Berkas Usulan Pegawai', STAFF),
@@ -108,7 +119,9 @@ export function createAppRouter(history: RouterHistory): Router {
     if (to.meta.guest) return { name: 'dashboard' };
 
     const allowed = !to.meta.roles || to.meta.roles.includes(auth.user.role);
-    if (!allowed || (to.name === 'pengajuan' && !auth.user.canSubmitUsulan)) {
+    if (!allowed) return { name: 'forbidden' };
+    if (to.name === 'pengajuan' && auth.user.submitDenied) {
+      useFlashStore().show('error', auth.user.submitDenied);
       return { name: 'forbidden' };
     }
     return true;

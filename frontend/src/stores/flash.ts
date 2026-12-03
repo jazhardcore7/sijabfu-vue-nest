@@ -21,5 +21,10 @@ export const useFlashStore = defineStore('flash', () => {
     return flash;
   }
 
-  return { show, take };
+  /** Only an error is for the 403 page; a welcome text waits for the next page. */
+  function takeError(): string | null {
+    return current.value?.type === 'error' ? (take()?.message ?? null) : null;
+  }
+
+  return { show, take, takeError };
 });

@@ -1,3 +1,6 @@
+import { randomUUID } from 'node:crypto';
+import { existsSync, mkdirSync, readdirSync, writeFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
 import type { INestApplication, Type } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { hash } from 'argon2';
@@ -6,6 +9,7 @@ import type { App } from 'supertest/types';
 import { AppModule } from '../../src/app.module';
 import { setupApp } from '../../src/app.setup';
 import { BERKAS_PERSYARATAN, type Role, type StatusKey } from '../../src/common/domain';
+import { storageRoot } from '../../src/config/env';
 import type { User, Usulan } from '../../src/generated/prisma/client';
 import type {
   UserUncheckedCreateInput,
@@ -103,6 +107,34 @@ export async function createUsulan(
   });
 }
 
+/** A small PDF on disk; returns the path as stored in the database. */
+export function storeFile(content = '%PDF-1.4 uji'): string {
+  const path = `usulan/uji/${randomUUID()}.pdf`;
+  mkdirSync(dirname(join(storageRoot(), path)), { recursive: true });
+  writeFileSync(join(storageRoot(), path), content);
+  return path;
+}
+
+/** Like createUsulan, with the eight files really on disk. */
+export async function createUsulanWithFiles(...args: Parameters<typeof createUsulan>) {
+  const usulan = await createUsulan(...args);
+  const prisma = args[0].get(PrismaService);
+  for (const { id } of await prisma.usulanBerkas.findMany({ where: { usulanId: usulan.id } })) {
+    await prisma.usulanBerkas.update({ where: { id }, data: { filePath: storeFile() } });
+  }
+  return usulan;
+}
+
+/** Every stored file, relative to the storage folder. */
+export function storedFiles(): string[] {
+  if (!existsSync(storageRoot())) return [];
+  return readdirSync(storageRoot(), { recursive: true, withFileTypes: true })
+    .filter((entry) => entry.isFile())
+    .map((entry) => join(entry.parentPath, entry.name).slice(storageRoot().length + 1))
+    .map((path) => path.replaceAll('\\', '/'))
+    .sort();
+}
+
 export function newAgent(app: TestApp): Agent {
   return request.agent(app.getHttpServer());
 }
@@ -117,6 +149,30 @@ export async function post(agent: Agent, url: string, body: object = {}) {
   // First the token: a request takes the agent's cookies when it is created
   const token = await csrf(agent);
   return agent.post(url).set('X-CSRF-Token', token).send(body);
+}
+
+export interface TestFile {
+  name?: string;
+  type?: string;
+  content?: Buffer | string;
+}
+
+/** Multipart POST with the CSRF token; `files` by multipart field name. */
+export async function postForm(
+  agent: Agent,
+  url: string,
+  fields: Record<string, string>,
+  files: Record<string, TestFile> = {},
+) {
+  const token = await csrf(agent);
+  const form = agent.post(url).set('X-CSRF-Token', token).field(fields);
+  for (const [field, file] of Object.entries(files)) {
+    form.attach(field, Buffer.from(file.content ?? '%PDF-1.4 uji'), {
+      filename: file.name ?? 'berkas.pdf',
+      contentType: file.type ?? 'application/pdf',
+    });
+  }
+  return form;
 }
 
 export async function ssoState(agent: Agent): Promise<string> {

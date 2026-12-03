@@ -8,19 +8,24 @@ import { createAppRouter } from '../router';
 import type { AuthUser } from '../stores/auth';
 
 /** Users as returned by GET /api/auth/me for each actor of PRD 3.3. */
-const user = (role: AuthUser['role'], roleLabel: string, canSubmitUsulan = false): AuthUser => ({
+const user = (
+  role: AuthUser['role'],
+  roleLabel: string,
+  submitDenied: string | null = 'Akses ditolak: halaman ini tidak tersedia untuk role Anda.',
+): AuthUser => ({
   id: 1,
   nip: '900000000000000001',
   name: 'Nama Panjang Sekali',
   role,
   roleLabel,
-  canSubmitUsulan,
+  canSubmitUsulan: submitDenied === null,
+  submitDenied,
 });
 
 export const ACTORS = {
-  pegawai_pusat: user('pegawai', 'Pegawai', true),
-  pegawai_daerah: user('pegawai', 'Pegawai'),
-  pegawai_tanpa_satker: user('pegawai', 'Pegawai'),
+  pegawai_pusat: user('pegawai', 'Pegawai', null),
+  pegawai_daerah: user('pegawai', 'Pegawai', 'Pesan pegawai daerah'),
+  pegawai_tanpa_satker: user('pegawai', 'Pegawai', 'Pesan tanpa satker'),
   admin_satker: user('admin_satker', 'Admin Satuan Kerja Provinsi'),
   tim_jf: user('tim_jf', 'Tim Pembinaan JF'),
   super_admin: user('super_admin', 'Super Admin'),

@@ -1,29 +1,74 @@
 import { Injectable } from '@nestjs/common';
-import type { StatusKey } from '../common/domain';
-import type { User } from '../generated/prisma/client';
+import { isStaff, SATKER_LABELS, type StatusKey } from '../common/domain';
+import type { Prisma, User, Usulan } from '../generated/prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
+
+const ROLE_DITOLAK = 'Akses ditolak: halaman ini tidak tersedia untuk role Anda.';
+const PEGAWAI_DAERAH =
+  'Pegawai satuan kerja Provinsi atau Kabupaten/Kota tidak dapat mengajukan usulan sendiri. Usulan diajukan oleh Admin Satuan Kerja Provinsi; pantau progresnya di menu Pelacakan Status.';
+const SATKER_KOSONG = 'Data satuan kerja Anda belum diisi. Hubungi Super Admin.';
 
 @Injectable()
 export class UsulanPolicy {
   constructor(private readonly prisma: PrismaService) {}
 
   /**
-   * May this user use Pengajuan Usulan for themselves? Pegawai Pusat may (FR-SATKER-7). Pegawai
-   * Daerah or without satker only to finish an active proposal they submitted (FR-SATKER-6).
+   * Why this user may not use Pengajuan Usulan for themselves, or null when they may. Pegawai Pusat
+   * may (FR-SATKER-7). Pegawai Daerah or without satker only to finish an active proposal they
+   * submitted (FR-SATKER-6).
    */
-  async canSubmitOwn(user: User): Promise<boolean> {
-    if (user.role !== 'pegawai') return false;
-    if (user.satkerTipe === 'pusat') return true;
+  async submitDenied(user: User): Promise<string | null> {
+    if (user.role !== 'pegawai') return ROLE_DITOLAK;
+    if (user.satkerTipe === 'pusat') return null;
 
-    // FR-PU-6: the active proposal is the latest one, unless it is selesai
-    const latest = await this.prisma.usulan.findFirst({
-      where: { userId: user.id },
+    const active = await this.activeFor(user.id);
+    if (active?.submittedById === user.id) return null;
+    return user.satkerTipe !== null && Object.hasOwn(SATKER_LABELS, user.satkerTipe)
+      ? PEGAWAI_DAERAH
+      : SATKER_KOSONG;
+  }
+
+  /** FR-PU-6: the pegawai's latest proposal, unless it is selesai. Drafts count. */
+  async activeFor(
+    pegawaiId: number,
+    client: Prisma.TransactionClient = this.prisma,
+  ): Promise<Usulan | null> {
+    const latest = await client.usulan.findFirst({
+      where: { userId: pegawaiId },
       orderBy: { id: 'desc' },
     });
-    return (
-      latest !== null &&
-      latest.statusKey !== ('selesai' satisfies StatusKey) &&
-      latest.submittedById === user.id
-    );
+    return latest?.statusKey === ('selesai' satisfies StatusKey) ? null : latest;
   }
+
+  /**
+   * Staff, the submitter, or the proposed pegawai; the last one not while an Admin Satker's draft is
+   * unsent (PRD 13.7).
+   */
+  canView(user: User, usulan: Usulan): boolean {
+    if (isStaff(user.role) || usulan.submittedById === user.id) return true;
+    return usulan.userId === user.id && usulan.statusKey !== null;
+  }
+
+  /** FR-PS-4 */
+  canOpenSurat(user: User, usulan: Usulan): boolean {
+    return isStaff(user.role) || isSuratUnlocked(usulan);
+  }
+
+  /** FR-PS-5 */
+  canOpenSertifikat(user: User, usulan: Usulan): boolean {
+    return isStaff(user.role) || isSertifikatUnlocked(usulan);
+  }
+}
+
+export function isSuratUnlocked({ statusKey }: Usulan): boolean {
+  return statusKey === 'ditetapkan' || statusKey === 'selesai';
+}
+
+export function isSertifikatUnlocked({ statusKey }: Usulan): boolean {
+  return statusKey === 'selesai';
+}
+
+/** Data and files may only change in a draft or in perbaikan (FR-PU-5). */
+export function isEditable({ statusKey }: Usulan): boolean {
+  return statusKey === null || statusKey === 'perbaikan';
 }

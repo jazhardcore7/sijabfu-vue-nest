@@ -11,6 +11,8 @@ export interface AuthUser {
   role: Role;
   roleLabel: string;
   canSubmitUsulan: boolean;
+  /** Why not, when canSubmitUsulan is false. */
+  submitDenied: string | null;
 }
 
 interface LoginResult {

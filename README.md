@@ -2,7 +2,7 @@
 
 Local prototype of the BPS RI portal for Jabatan Fungsional competency-exam proposals. The specification is [docs/PRD.md](docs/PRD.md).
 
-**Status:** Phase 2 (lifecycle). Login, roles, menus, layout and theme work. The proposal state machine exists in the backend (`backend/src/usulan/usulan-state-machine.ts`) but has no API or page yet, and status changes send no notifications until Phase 8. The menu pages say "Halaman ini belum tersedia." until their phase is built.
+**Status:** Phase 3 (Pengajuan and Pelacakan). Login, roles, menus, layout and theme work. A pegawai can fill in and send a proposal with its eight PDF files, sync with the fake SIMPEG, fix and resend it, and follow it on Pelacakan Status. Reviews, letters and certificates have no API or page until Phase 4, so a proposal stays in `verifikasi`; the state machine for them exists (`backend/src/usulan/usulan-state-machine.ts`). Status changes send no notifications until Phase 8. The other menu pages say "Halaman ini belum tersedia." until their phase is built.
 
 ## Requirements
 
@@ -52,20 +52,23 @@ Backend tests use their own temporary SQLite files and upload folders, never `ba
 
 SQLite runs on one connection, so other queries wait while a `$transaction` is open ([sqlite-adapter.ts](backend/src/prisma/sqlite-adapter.ts)). Inside a transaction use only `tx`; a query on the client itself waits until the transaction times out.
 
+Uploaded files are in `backend/storage/private` under random names. Only `GET /api/files/:type/:id` serves them, after checking who asks. `UsulanFormService` writes new files before its transaction, removes them when it fails, and deletes replaced files after the commit.
+
 ## Versions
 
 Direct dependencies are pinned to exact versions, all stable releases that support Node 22.14.0.
 
-| Area     | Packages                                                                                                                                                                                                                            |
-| -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Backend  | NestJS 11.2.12 (CLI 11.0.24), Prisma 7.10.1 with `@prisma/adapter-better-sqlite3` 7.10.1, express-session 1.19.0, argon2 0.45.2, @nestjs/throttler 6.8.0, helmet 8.3.0, class-validator 0.15.1, class-transformer 0.5.1, rxjs 7.8.2 |
-| Frontend | Vue 3.5.46, Vue Router 4.6.5, Pinia 4.1.0, Vite 8.4.1                                                                                                                                                                               |
-| Tests    | Jest 30.5.2, ts-jest 29.4.15, Supertest 7.3.2, Vitest 5.1.2, Vue Test Utils 2.4.11, jsdom 29.1.1                                                                                                                                    |
-| Tooling  | TypeScript 5.9.3, ESLint 10.16.0, typescript-eslint 8.74.0, Prettier 3.10.1, npm-run-all2 8.0.4, ts-node 10.9.2 (seed scripts)                                                                                                      |
+| Area     | Packages                                                                                                                                                                                                                                          |
+| -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Backend  | NestJS 11.2.12 (CLI 11.0.24), Prisma 7.10.1 with `@prisma/adapter-better-sqlite3` 7.10.1, express-session 1.19.0, multer 2.5.0, argon2 0.45.2, @nestjs/throttler 6.8.0, helmet 8.3.0, class-validator 0.15.1, class-transformer 0.5.1, rxjs 7.8.2 |
+| Frontend | Vue 3.5.46, Vue Router 4.6.5, Pinia 4.1.0, Vite 8.4.1                                                                                                                                                                                             |
+| Tests    | Jest 30.5.2, ts-jest 29.4.15, Supertest 7.3.2, Vitest 5.1.2, Vue Test Utils 2.4.11, jsdom 29.1.1                                                                                                                                                  |
+| Tooling  | TypeScript 5.9.3, ESLint 10.16.0, typescript-eslint 8.74.0, Prettier 3.10.1, npm-run-all2 8.0.4, ts-node 10.9.2 (seed scripts)                                                                                                                    |
 
 Held back on purpose. Check before upgrading:
 
 - **NestJS 11, not 12:** CLI 12 pulls in packages that need Node 22.22.3, and Nest 12 is ESM-only.
 - **TypeScript 5.9.3:** the version Nest CLI 11 uses. `ts-jest` and `typescript-eslint` do not support TypeScript 7.
+- **multer 2.5.0:** the version `@nestjs/platform-express` 11.2.12 uses. Upgrade them together.
 - **Prisma 7.10.1:** the npm `latest` tag of `prisma` is an 8.0 release candidate that needs Node 22.18.
 - **Vue Router 4, jsdom 29, npm-run-all2 8, Vue Test Utils 2.4:** newer releases, or packages they pull in, need a newer Node.

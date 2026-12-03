@@ -50,11 +50,17 @@ export function apiGet<T>(path: string): Promise<T> {
   return send(path) as Promise<T>;
 }
 
+/** Sends JSON, or multipart when the body is a FormData. */
 export async function apiPost<T>(path: string, body: object = {}): Promise<T> {
   csrfToken ??= (await apiGet<{ csrfToken: string }>('auth/csrf')).csrfToken;
+  const isForm = body instanceof FormData;
   return send(path, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrfToken },
-    body: JSON.stringify(body),
+    headers: {
+      // The browser sets the multipart type itself, with its boundary
+      ...(isForm ? {} : { 'Content-Type': 'application/json' }),
+      'X-CSRF-Token': csrfToken,
+    },
+    body: isForm ? body : JSON.stringify(body),
   }) as Promise<T>;
 }
