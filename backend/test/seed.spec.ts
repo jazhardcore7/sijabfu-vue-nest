@@ -17,7 +17,8 @@ describe('Seed data (PRD 6.3)', () => {
     app = await createTestApp();
     prisma = app.get(PrismaService);
     await seed(prisma);
-  });
+    // Nine password hashes: about 1 second alone, close to 5 next to the other test files
+  }, 30_000);
   afterEach(() => {
     process.env.NODE_ENV = 'test';
   });

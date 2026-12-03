@@ -2,9 +2,11 @@ import type { Component } from 'vue';
 import { createRouter, type Router, type RouteRecordRaw, type RouterHistory } from 'vue-router';
 import { setUnauthorizedHandler } from '../api/http';
 import AppLayout from '../layouts/AppLayout.vue';
+import ChatPage from '../pages/ChatPage.vue';
 import ErrorPage from '../pages/ErrorPage.vue';
 import KelolaRegulasiPage from '../pages/KelolaRegulasiPage.vue';
 import LoginPage from '../pages/LoginPage.vue';
+import MessengerPage from '../pages/MessengerPage.vue';
 import MonitoringPage from '../pages/MonitoringPage.vue';
 import PelacakanPage from '../pages/PelacakanPage.vue';
 import PengajuanPage from '../pages/PengajuanPage.vue';
@@ -17,6 +19,8 @@ import SatkerPengajuanPage from '../pages/SatkerPengajuanPage.vue';
 import SatkerUsulanBaruPage from '../pages/SatkerUsulanBaruPage.vue';
 import SatkerUsulanPage from '../pages/SatkerUsulanPage.vue';
 import SsoSimulasiPage from '../pages/SsoSimulasiPage.vue';
+import TimKerjaPage from '../pages/TimKerjaPage.vue';
+import TimKerjaProfilePage from '../pages/TimKerjaProfilePage.vue';
 import VerifikasiDetailPage from '../pages/VerifikasiDetailPage.vue';
 import VerifikasiPage from '../pages/VerifikasiPage.vue';
 import { useAuthStore, type Role } from '../stores/auth';
@@ -151,9 +155,25 @@ export const routes: RouteRecordRaw[] = [
         'Kelola Regulasi',
         KelolaRegulasiPage,
       ),
-      page('tim-kerja', 'tim-kerja', 'Tim Kerja'),
-      page('chat', 'chat.index', 'Chat Box', ['pegawai', 'admin_satker']),
-      page('messenger', 'messenger.index', 'Chat Box (Messenger)', STAFF, 'Messenger'),
+      page('tim-kerja', 'tim-kerja', 'Tim Kerja', undefined, undefined, TimKerjaPage),
+      page(
+        'tim-kerja/:id',
+        'tim-kerja.show',
+        'Tim Kerja',
+        undefined,
+        'Profile Tim Pembinaan',
+        TimKerjaProfilePage,
+      ),
+      page('chat', 'chat.index', 'Chat Box', ['pegawai', 'admin_satker'], undefined, ChatPage),
+      // One route, so the thread list stays when another thread is opened
+      page(
+        'messenger/:threadId?',
+        'messenger.index',
+        'Chat Box (Messenger)',
+        STAFF,
+        'Messenger',
+        MessengerPage,
+      ),
       page('admin/users', 'admin.users', 'Daftar User', ['super_admin']),
       page('admin/sso-sync', 'admin.sso-sync', 'Sinkronisasi Data SSO', ['super_admin']),
       {

@@ -67,6 +67,10 @@ const MATRIX: [string, Role[]][] = [
   ['/api/monitoring', ['tim_jf', 'super_admin']],
   ['/api/regulasi', ALL],
   ['/api/admin/regulasi', STAFF],
+  ['/api/tim-kerja', ALL],
+  ['/api/chat', ['pegawai', 'admin_satker']],
+  ['/api/chat/unread-count', ALL],
+  ['/api/messenger', STAFF],
   ['/api/test/any', ALL],
   ['/api/test/pegawai', ['pegawai']],
   ['/api/test/admin-satker', ['admin_satker']],
@@ -80,6 +84,10 @@ const OTHER_ROUTES: ['get' | 'post' | 'put' | 'delete', string, Role[], number][
   ['post', '/api/admin/regulasi', STAFF, 422],
   ['put', '/api/admin/regulasi/99999', STAFF, 422],
   ['delete', '/api/admin/regulasi/99999', STAFF, 404],
+  ['get', '/api/tim-kerja/99999', ALL, 404],
+  ['post', '/api/chat', ['pegawai', 'admin_satker'], 422],
+  ['get', '/api/messenger/99999', STAFF, 404],
+  ['post', '/api/messenger/99999', STAFF, 422],
 ];
 
 describe('FR-RBAC-1 role guards', () => {

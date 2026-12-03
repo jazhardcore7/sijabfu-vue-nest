@@ -5,17 +5,20 @@ import { ApiError } from '../api/http';
 import AppIcon from '../components/AppIcon.vue';
 import ThemeToggle from '../components/ThemeToggle.vue';
 import { useAuthStore } from '../stores/auth';
+import { useChatStore } from '../stores/chat';
 import { useFlashStore } from '../stores/flash';
 import HeaderClock from './HeaderClock.vue';
 import { menuFor } from './menus';
 import NotificationBell from './NotificationBell.vue';
 
 const auth = useAuthStore();
+const chat = useChatStore();
 const flash = useFlashStore();
 const route = useRoute();
 const router = useRouter();
 
 const items = computed(() => (auth.user ? menuFor(auth.user) : []));
+const CHAT_ROUTES = ['chat.index', 'messenger.index'];
 const sidebarOpen = ref(false);
 const loggingOut = ref(false);
 
@@ -64,6 +67,15 @@ watch(
     openDropdowns().forEach((dropdown) => (dropdown.open = false));
   },
 );
+
+/** PRD 3.3: the badge is as new as the page. Super Admin has no chat menu. */
+function refreshUnread() {
+  if (items.value.some((item) => CHAT_ROUTES.includes(item.route))) void chat.refresh();
+}
+// Not the count of the previous user
+chat.set(0);
+refreshUnread();
+watch(() => route.path, refreshUnread);
 
 async function logout() {
   if (loggingOut.value) return;
@@ -117,6 +129,13 @@ async function logout() {
         >
           <div class="nav-icon"><AppIcon :name="item.icon" /></div>
           {{ item.label }}
+          <span
+            v-if="CHAT_ROUTES.includes(item.route) && chat.unread > 0"
+            class="sidebar-unread"
+            :data-chat-unread="chat.unread"
+          >
+            {{ chat.unread }}<span class="sr-only"> pesan belum dibaca</span>
+          </span>
         </RouterLink>
       </nav>
 
