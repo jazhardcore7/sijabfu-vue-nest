@@ -59,11 +59,19 @@ export function apiPut<T>(path: string, body: object): Promise<T> {
   return write<T>('PUT', path, body);
 }
 
+export function apiPatch<T>(path: string, body: object): Promise<T> {
+  return write<T>('PATCH', path, body);
+}
+
 export function apiDelete<T>(path: string): Promise<T> {
   return write<T>('DELETE', path, {});
 }
 
-async function write<T>(method: 'POST' | 'PUT' | 'DELETE', path: string, body: object): Promise<T> {
+async function write<T>(
+  method: 'POST' | 'PUT' | 'PATCH' | 'DELETE',
+  path: string,
+  body: object,
+): Promise<T> {
   csrfToken ??= (await apiGet<{ csrfToken: string }>('auth/csrf')).csrfToken;
   const isForm = body instanceof FormData;
   return send(path, {

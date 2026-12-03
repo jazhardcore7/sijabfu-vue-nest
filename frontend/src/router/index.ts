@@ -4,6 +4,7 @@ import { setUnauthorizedHandler } from '../api/http';
 import AppLayout from '../layouts/AppLayout.vue';
 import AlurLayananPage from '../pages/AlurLayananPage.vue';
 import ChatPage from '../pages/ChatPage.vue';
+import DaftarUserPage from '../pages/DaftarUserPage.vue';
 import DashboardPage from '../pages/DashboardPage.vue';
 import ErrorPage from '../pages/ErrorPage.vue';
 import KelolaRegulasiPage from '../pages/KelolaRegulasiPage.vue';
@@ -13,7 +14,6 @@ import MonitoringPage from '../pages/MonitoringPage.vue';
 import PelacakanPage from '../pages/PelacakanPage.vue';
 import PengajuanPage from '../pages/PengajuanPage.vue';
 import PilihPegawaiPage from '../pages/PilihPegawaiPage.vue';
-import PlaceholderPage from '../pages/PlaceholderPage.vue';
 import RegulasiPage from '../pages/RegulasiPage.vue';
 import SatkerPelacakanDetailPage from '../pages/SatkerPelacakanDetailPage.vue';
 import SatkerPelacakanPage from '../pages/SatkerPelacakanPage.vue';
@@ -21,6 +21,7 @@ import SatkerPengajuanPage from '../pages/SatkerPengajuanPage.vue';
 import SatkerUsulanBaruPage from '../pages/SatkerUsulanBaruPage.vue';
 import SatkerUsulanPage from '../pages/SatkerUsulanPage.vue';
 import SsoSimulasiPage from '../pages/SsoSimulasiPage.vue';
+import SsoSyncPage from '../pages/SsoSyncPage.vue';
 import TimKerjaPage from '../pages/TimKerjaPage.vue';
 import TimKerjaProfilePage from '../pages/TimKerjaProfilePage.vue';
 import VerifikasiDetailPage from '../pages/VerifikasiDetailPage.vue';
@@ -44,20 +45,20 @@ const ADMIN_SATKER: Role[] = ['admin_satker'];
 const VERIFIKASI = 'Verifikasi Berkas Usulan Pegawai';
 const portal = (title: string) => `Portal JF BPS RI - ${title}`;
 
-/** The server decides on access; `roles` only avoids useless pages. Later phases add components. */
+/** The server decides on access; `roles` only avoids useless pages. */
 function page(
   path: string,
   name: string,
   breadcrumb: string,
-  roles?: Role[],
-  title = breadcrumb,
-  component: Component = PlaceholderPage,
+  roles: Role[] | undefined,
+  title: string | undefined,
+  component: Component,
 ): RouteRecordRaw {
   return {
     path,
     name,
     component,
-    meta: { title: portal(title), breadcrumb, roles },
+    meta: { title: portal(title ?? breadcrumb), breadcrumb, roles },
   };
 }
 
@@ -176,8 +177,15 @@ export const routes: RouteRecordRaw[] = [
         'Messenger',
         MessengerPage,
       ),
-      page('admin/users', 'admin.users', 'Daftar User', ['super_admin']),
-      page('admin/sso-sync', 'admin.sso-sync', 'Sinkronisasi Data SSO', ['super_admin']),
+      page('admin/users', 'admin.users', 'Daftar User', ['super_admin'], undefined, DaftarUserPage),
+      page(
+        'admin/sso-sync',
+        'admin.sso-sync',
+        'Sinkronisasi Data SSO',
+        ['super_admin'],
+        undefined,
+        SsoSyncPage,
+      ),
       {
         path: '403',
         name: 'forbidden',

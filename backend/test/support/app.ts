@@ -157,6 +157,12 @@ export async function put(agent: Agent, url: string, body: object = {}) {
   return agent.put(url).set('X-CSRF-Token', token).send(body);
 }
 
+/** PATCH with the CSRF token of the agent's session. */
+export async function patch(agent: Agent, url: string, body: object = {}) {
+  const token = await csrf(agent);
+  return agent.patch(url).set('X-CSRF-Token', token).send(body);
+}
+
 /** DELETE with the CSRF token of the agent's session. */
 export async function del(agent: Agent, url: string) {
   const token = await csrf(agent);

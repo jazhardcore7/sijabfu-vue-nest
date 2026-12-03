@@ -73,6 +73,8 @@ const MATRIX: [string, Role[]][] = [
   ['/api/messenger', STAFF],
   ['/api/notifications', ALL],
   ['/api/dashboard', ALL],
+  ['/api/admin/users', ['super_admin']],
+  ['/api/admin/sso-sync', ['super_admin']],
   ['/api/test/any', ALL],
   ['/api/test/pegawai', ['pegawai']],
   ['/api/test/admin-satker', ['admin_satker']],
@@ -81,7 +83,7 @@ const MATRIX: [string, Role[]][] = [
   ['/api/test/super-admin', ['super_admin']],
 ];
 /** Other routes of PRD 3.2, with the answer for an allowed role: no such record, or an empty form. */
-const OTHER_ROUTES: ['get' | 'post' | 'put' | 'delete', string, Role[], number][] = [
+const OTHER_ROUTES: ['get' | 'post' | 'put' | 'patch' | 'delete', string, Role[], number][] = [
   ['get', '/api/regulasi/99999/file', ALL, 404],
   ['post', '/api/admin/regulasi', STAFF, 422],
   ['put', '/api/admin/regulasi/99999', STAFF, 422],
@@ -92,6 +94,8 @@ const OTHER_ROUTES: ['get' | 'post' | 'put' | 'delete', string, Role[], number][
   ['post', '/api/messenger/99999', STAFF, 422],
   ['post', '/api/notifications/99999/read', ALL, 404],
   ['post', '/api/notifications/read-all', ALL, 200],
+  ['patch', '/api/admin/users/99999', ['super_admin'], 422],
+  ['post', '/api/admin/sso-sync', ['super_admin'], 200],
 ];
 
 describe('FR-RBAC-1 role guards', () => {

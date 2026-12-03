@@ -358,7 +358,7 @@ describe('Staff dashboard', () => {
   });
 
   it('FR-DASH-5 runs the sync only after the confirmation, then opens its page', async () => {
-    let answer: FakeResponse = { status: 404, body: { message: 'Halaman tidak ditemukan.' } };
+    let answer: FakeResponse = { status: 500, body: { message: 'Rusak' } };
     const { wrapper, router, calls } = await dashboard(
       ACTORS.super_admin,
       data({ superAdmin: { ssoSync: null, usersPerRole } }),
@@ -370,9 +370,9 @@ describe('Staff dashboard', () => {
     expect(wrapper.get('dialog').text()).toContain('Jalankan sinkronisasi data SSO sekarang?');
     expect(calls('POST')).toEqual([]);
     await click(wrapper, '[data-action="sinkronkan-ya"]');
-    expect(wrapper.get('[data-section="sync-error"]').text()).toBe('Sinkronisasi belum tersedia.');
+    expect(wrapper.get('[data-section="sync-error"]').text()).toBe('Rusak');
 
-    answer = { body: { message: 'Sinkronisasi selesai' } };
+    answer = { body: { ok: true, message: 'Sinkronisasi selesai' } };
     await click(wrapper, '[data-action="sinkronkan"]');
     await click(wrapper, '[data-action="sinkronkan-ya"]');
     expect(calls('POST')).toHaveLength(2);

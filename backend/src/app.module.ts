@@ -6,6 +6,7 @@ import { FilesModule } from './files/files.module';
 import { PrismaModule } from './prisma/prisma.module';
 import { RegulasiModule } from './regulasi/regulasi.module';
 import { TimKerjaModule } from './tim-kerja/tim-kerja.module';
+import { UsersModule } from './users/users.module';
 
 @Module({
   imports: [
@@ -16,6 +17,7 @@ import { TimKerjaModule } from './tim-kerja/tim-kerja.module';
     TimKerjaModule,
     ChatModule,
     DashboardModule,
+    UsersModule,
   ],
 })
 export class AppModule {}

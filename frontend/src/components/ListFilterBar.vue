@@ -2,12 +2,13 @@
 import { computed, reactive, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import type { StaffFilters } from '../api/staff';
+import type { UserFilters } from '../api/users';
 import AppIcon from './AppIcon.vue';
 
 /** Search and the given filters of a list, kept in the address (FR-SATKER-14, FR-SATKER-18). */
 const props = withDefaults(
   defineProps<{
-    filters: Partial<StaffFilters>;
+    filters: Partial<StaffFilters & UserFilters>;
     /** Keeps the ids unique. */
     prefix: string;
     applyLabel: string;
@@ -17,12 +18,12 @@ const props = withDefaults(
   { searchLabel: 'Cari NIP atau nama pegawai' },
 );
 
-const KEYS = ['q', 'status', 'satker', 'provinsi'] as const;
+const KEYS = ['q', 'status', 'role', 'satker', 'provinsi'] as const;
 const keys = computed(() => KEYS.filter((key) => key === 'q' || props.filters[key]));
 
 const route = useRoute();
 const router = useRouter();
-const values = reactive({ q: '', status: '', satker: '', provinsi: '' });
+const values = reactive({ q: '', status: '', role: '', satker: '', provinsi: '' });
 const active = computed(() => keys.value.some((key) => route.query[key]));
 
 watch(
@@ -58,6 +59,15 @@ function apply() {
       <select :id="`${prefix}-status`" v-model="values.status" class="filter-select">
         <option value="">-- Semua Status --</option>
         <option v-for="{ value, label } in filters.status" :key="value" :value="value">
+          {{ label }}
+        </option>
+      </select>
+    </template>
+    <template v-if="filters.role">
+      <label :for="`${prefix}-role`" class="sr-only">Role</label>
+      <select :id="`${prefix}-role`" v-model="values.role" class="filter-select">
+        <option value="">-- Semua Role --</option>
+        <option v-for="{ value, label } in filters.role" :key="value" :value="value">
           {{ label }}
         </option>
       </select>

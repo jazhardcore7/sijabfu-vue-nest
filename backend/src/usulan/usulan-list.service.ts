@@ -50,10 +50,19 @@ export const STATUS_OPTIONS: FilterOption[] = Object.entries(STATUS_LABELS).map(
   ([value, label]) => ({ value, label }),
 );
 
+export const SATKER_OPTIONS: FilterOption[] = Object.entries(SATKER_LABELS).map(
+  ([value, label]) => ({ value, label }),
+);
+
+export const PROVINSI_OPTIONS: FilterOption[] = Object.entries(PROVINSI).map(([value, name]) => ({
+  value,
+  label: `${value} ${name}`,
+}));
+
 const FILTERS: UsulanList['filters'] = {
   status: STATUS_OPTIONS,
-  satker: Object.entries(SATKER_LABELS).map(([value, label]) => ({ value, label })),
-  provinsi: Object.entries(PROVINSI).map(([value, name]) => ({ value, label: `${value} ${name}` })),
+  satker: SATKER_OPTIONS,
+  provinsi: PROVINSI_OPTIONS,
 };
 
 /** Submitted proposals for staff: Verifikasi and Monitoring (FR-VB-1, FR-MON-1, FR-SATKER-18). */
