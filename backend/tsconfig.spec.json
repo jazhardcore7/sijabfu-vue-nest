@@ -1,0 +1,8 @@
+{
+  // Jest only: nodenext keeps the import() calls of the generated Prisma client, which Jest refuses
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "module": "commonjs",
+    "moduleResolution": "node10"
+  }
+}
