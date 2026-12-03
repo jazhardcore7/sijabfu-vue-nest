@@ -18,6 +18,11 @@ const RANK: Record<StatusKey, number> = {
   selesai: 4,
 };
 
+/** Statuses a Super Admin may roll back to (FR-MON-5). */
+export function rollbackTargets(from: StatusKey): StatusKey[] {
+  return (Object.keys(RANK) as StatusKey[]).filter((to) => RANK[to] < RANK[from]);
+}
+
 interface Transition {
   event: UsulanEvent;
   from: StatusKey | null;

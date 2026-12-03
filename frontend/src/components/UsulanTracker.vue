@@ -2,10 +2,11 @@
 import { computed } from 'vue';
 import type { RouteLocationRaw } from 'vue-router';
 import type { TrackerData } from '../api/usulan';
-import { formatDate, formatDateTime } from '../layouts/datetime';
+import { formatDate } from '../layouts/datetime';
 import AppAlert from './AppAlert.vue';
 import AppIcon from './AppIcon.vue';
 import FileActions from './FileActions.vue';
+import StatusTimeline from './StatusTimeline.vue';
 
 /** Tracker of one submitted proposal (FR-PS-1 to FR-PS-5). Without `fixRoute` it is read-only. */
 const props = defineProps<{ detail: TrackerData; fixRoute?: RouteLocationRaw }>();
@@ -170,21 +171,7 @@ const summary = computed(() => [
       <div class="card-header">
         <h2 class="card-title"><AppIcon name="clock" /> Riwayat Status</h2>
       </div>
-      <div v-if="detail.logs.length === 0" class="card-body dash-muted">
-        Belum ada riwayat perubahan status.
-      </div>
-      <ul v-else class="timeline" data-section="timeline">
-        <li v-for="log in detail.logs" :key="log.id" :data-log-to="log.toStatus">
-          <div class="timeline-date">{{ formatDateTime(log.createdAt) }}</div>
-          <div>
-            <div class="timeline-main">
-              {{ log.from ?? 'Dikirim' }} → <strong>{{ log.to }}</strong>
-            </div>
-            <div class="timeline-actor">oleh {{ log.actorRole }}</div>
-            <div v-if="log.catatan" class="timeline-note">{{ log.catatan }}</div>
-          </div>
-        </li>
-      </ul>
+      <StatusTimeline :logs="detail.logs" empty-text="Belum ada riwayat perubahan status." />
     </div>
 
     <div class="card">

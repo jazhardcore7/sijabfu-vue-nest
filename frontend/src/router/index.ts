@@ -4,10 +4,13 @@ import { setUnauthorizedHandler } from '../api/http';
 import AppLayout from '../layouts/AppLayout.vue';
 import ErrorPage from '../pages/ErrorPage.vue';
 import LoginPage from '../pages/LoginPage.vue';
+import MonitoringPage from '../pages/MonitoringPage.vue';
 import PelacakanPage from '../pages/PelacakanPage.vue';
 import PengajuanPage from '../pages/PengajuanPage.vue';
 import PlaceholderPage from '../pages/PlaceholderPage.vue';
 import SsoSimulasiPage from '../pages/SsoSimulasiPage.vue';
+import VerifikasiDetailPage from '../pages/VerifikasiDetailPage.vue';
+import VerifikasiPage from '../pages/VerifikasiPage.vue';
 import { useAuthStore, type Role } from '../stores/auth';
 import { useFlashStore } from '../stores/flash';
 
@@ -23,6 +26,7 @@ declare module 'vue-router' {
 }
 
 const STAFF: Role[] = ['tim_jf', 'super_admin'];
+const VERIFIKASI = 'Verifikasi Berkas Usulan Pegawai';
 const portal = (title: string) => `Portal JF BPS RI - ${title}`;
 
 /** The server decides on access; `roles` only avoids useless pages. Later phases add components. */
@@ -73,8 +77,16 @@ export const routes: RouteRecordRaw[] = [
       ),
       page('satker/pengajuan', 'satker.pengajuan.index', 'Pengajuan Usulan', ['admin_satker']),
       page('satker/pelacakan', 'satker.pelacakan.index', 'Pelacakan Status', ['admin_satker']),
-      page('verifikasi', 'verifikasi.index', 'Verifikasi Berkas Usulan Pegawai', STAFF),
-      page('monitoring', 'monitoring.index', 'Monitoring Progress UKOM', STAFF),
+      page('verifikasi', 'verifikasi.index', VERIFIKASI, STAFF, undefined, VerifikasiPage),
+      page('verifikasi/:id', 'verifikasi.show', VERIFIKASI, STAFF, undefined, VerifikasiDetailPage),
+      page(
+        'monitoring',
+        'monitoring.index',
+        'Monitoring Progress UKOM',
+        STAFF,
+        undefined,
+        MonitoringPage,
+      ),
       page('regulasi', 'regulasi', 'Regulasi'),
       page('admin/regulasi', 'admin.regulasi.index', 'Regulasi', STAFF, 'Kelola Regulasi'),
       page('tim-kerja', 'tim-kerja', 'Tim Kerja'),
@@ -101,7 +113,11 @@ export const routes: RouteRecordRaw[] = [
 ];
 
 export function createAppRouter(history: RouterHistory): Router {
-  const router = createRouter({ history, routes });
+  const router = createRouter({
+    history,
+    routes,
+    scrollBehavior: (_to, _from, saved) => saved ?? { top: 0 },
+  });
 
   router.beforeEach(async (to) => {
     const auth = useAuthStore();

@@ -58,6 +58,8 @@ const ALL: Role[] = ['pegawai', 'admin_satker', 'tim_jf', 'super_admin'];
 const MATRIX: [string, Role[]][] = [
   ['/api/auth/me', ALL],
   ['/api/pelacakan', ['pegawai']],
+  ['/api/verifikasi', ['tim_jf', 'super_admin']],
+  ['/api/monitoring', ['tim_jf', 'super_admin']],
   ['/api/test/any', ALL],
   ['/api/test/pegawai', ['pegawai']],
   ['/api/test/admin-satker', ['admin_satker']],

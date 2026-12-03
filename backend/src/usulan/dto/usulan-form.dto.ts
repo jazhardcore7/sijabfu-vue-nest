@@ -1,23 +1,6 @@
-import { applyDecorators } from '@nestjs/common';
-import { Transform } from 'class-transformer';
-import { IsIn, IsOptional, Length, type ValidationArguments } from 'class-validator';
+import { IsIn, IsOptional, type ValidationArguments } from 'class-validator';
 import { JABATAN_FUNGSIONAL, JENIS_USULAN } from '../../common/domain';
-
-const trim = Transform(({ value }: { value: unknown }) =>
-  typeof value === 'string' ? value.trim() : value,
-);
-
-function RequiredText(label: string, max: number) {
-  return applyDecorators(
-    trim,
-    Length(1, max, {
-      message: ({ value }: ValidationArguments) =>
-        typeof value === 'string' && value !== ''
-          ? `${label} maksimal ${max} karakter.`
-          : `${label} wajib diisi.`,
-    }),
-  );
-}
+import { RequiredText } from '../../common/text.decorators';
 
 function RequiredChoice(label: string, values: readonly string[]) {
   return IsIn(values, {

@@ -7,6 +7,17 @@ import App from '../App.vue';
 import { createAppRouter } from '../router';
 import type { AuthUser } from '../stores/auth';
 
+// jsdom has no scrolling and no modal dialogs
+window.scrollTo = () => {};
+HTMLDialogElement.prototype.showModal = function () {
+  this.open = true;
+};
+HTMLDialogElement.prototype.close = function () {
+  if (!this.open) return;
+  this.open = false;
+  this.dispatchEvent(new Event('close'));
+};
+
 /** Users as returned by GET /api/auth/me for each actor of PRD 3.3. */
 const user = (
   role: AuthUser['role'],

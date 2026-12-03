@@ -2,7 +2,7 @@
 
 Local prototype of the BPS RI portal for Jabatan Fungsional competency-exam proposals. The specification is [docs/PRD.md](docs/PRD.md).
 
-**Status:** Phase 3 (Pengajuan and Pelacakan). Login, roles, menus, layout and theme work. A pegawai can fill in and send a proposal with its eight PDF files, sync with the fake SIMPEG, fix and resend it, and follow it on Pelacakan Status. Reviews, letters and certificates have no API or page until Phase 4, so a proposal stays in `verifikasi`; the state machine for them exists (`backend/src/usulan/usulan-state-machine.ts`). Status changes send no notifications until Phase 8. The other menu pages say "Halaman ini belum tersedia." until their phase is built.
+**Status:** Phase 4 (Verifikasi and Monitoring). Login, roles, menus, layout and theme work. A pegawai can fill in and send a proposal with its eight PDF files, sync with the fake SIMPEG, fix and resend it, and follow it on Pelacakan Status. Tim JF and Super Admin can check each file and decide MS or TMS on Verifikasi, and issue the surat and upload the sertifikat on Monitoring; Super Admin can roll a status back. The Admin Satker pages come in Phase 5. Status changes send no notifications until Phase 8. The other menu pages say "Halaman ini belum tersedia." until their phase is built.
 
 ## Requirements
 
@@ -52,7 +52,7 @@ Backend tests use their own temporary SQLite files and upload folders, never `ba
 
 SQLite runs on one connection, so other queries wait while a `$transaction` is open ([sqlite-adapter.ts](backend/src/prisma/sqlite-adapter.ts)). Inside a transaction use only `tx`; a query on the client itself waits until the transaction times out.
 
-Uploaded files are in `backend/storage/private` under random names. Only `GET /api/files/:type/:id` serves them, after checking who asks. `UsulanFormService` writes new files before its transaction, removes them when it fails, and deletes replaced files after the commit.
+Uploaded files are in `backend/storage/private` under random names. Only `GET /api/files/:type/:id` serves them, after checking who asks. `UsulanFormService` and `MonitoringController` write new files before the transaction, remove them when it fails, and delete replaced files after the commit.
 
 ## Versions
 

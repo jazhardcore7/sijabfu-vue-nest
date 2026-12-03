@@ -6,6 +6,7 @@ import {
   type Role,
   type StatusKey,
 } from '../common/domain';
+import type { User, Usulan } from '../generated/prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { isSertifikatUnlocked, isSuratUnlocked } from './usulan.policy';
 
@@ -29,7 +30,7 @@ const STAGES: { key: StatusKey; label: string; desc: string }[] = [
   { key: 'selesai', label: 'Selesai', desc: 'Sertifikat UKOM diunggah dan dapat diunduh.' },
 ];
 
-const PROGRESS: Record<StatusKey, number> = {
+export const PROGRESS: Record<StatusKey, number> = {
   verifikasi: 0,
   perbaikan: 0,
   disetujui: 25,
@@ -110,10 +111,7 @@ export class UsulanTrackerService {
         nomorSurat: usulan.nomorSurat,
         halSurat: usulan.halSurat,
         submittedAt: usulan.submittedAt ?? usulan.createdAt,
-        diajukanOleh:
-          usulan.submittedById === usulan.userId
-            ? 'Mandiri'
-            : `${usulan.submittedBy.name} (${ROLE_LABELS[usulan.submittedBy.role as Role]})`,
+        diajukanOleh: diajukanOleh(usulan),
       },
       progress: PROGRESS[statusKey],
       stages: stagesAt(statusKey),
@@ -138,7 +136,15 @@ export class UsulanTrackerService {
   }
 }
 
-function stagesAt(statusKey: StatusKey): TrackerDetail['stages'] {
+/** "Mandiri", or the name and role label of the submitter (FR-SATKER-18). */
+export function diajukanOleh(usulan: Usulan & { submittedBy: User }): string {
+  const { submittedBy } = usulan;
+  return submittedBy.id === usulan.userId
+    ? 'Mandiri'
+    : `${submittedBy.name} (${ROLE_LABELS[submittedBy.role as Role]})`;
+}
+
+export function stagesAt(statusKey: StatusKey): TrackerDetail['stages'] {
   const currentKey = statusKey === 'perbaikan' ? 'verifikasi' : statusKey;
   const current = STAGES.findIndex((stage) => stage.key === currentKey);
   return STAGES.map((stage, i) => {

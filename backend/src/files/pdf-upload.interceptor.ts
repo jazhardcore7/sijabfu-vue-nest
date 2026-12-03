@@ -40,10 +40,14 @@ export const UploadedPdfs = createParamDecorator((_: unknown, context: Execution
 export class PdfUploadInterceptor implements NestInterceptor {
   private readonly read: ReturnType<multer.Multer['any']>;
 
-  /** `fields` in error notation: `berkas.skp` is sent as `berkas[skp]`. */
+  /**
+   * `fields` in error notation: `berkas.skp` is sent as `berkas[skp]`. `label` names the document in
+   * the messages.
+   */
   constructor(
     fields: string[],
     private readonly maxMb: number,
+    private readonly label = 'berkas',
   ) {
     this.read = multer({
       storage: multer.memoryStorage(),
@@ -65,6 +69,7 @@ export class PdfUploadInterceptor implements NestInterceptor {
 
     const uploads: PdfUploads = {};
     const errors: Record<string, string[]> = {};
+    const notPdf = `${this.label[0].toUpperCase()}${this.label.slice(1)} harus berformat PDF.`;
     for (const file of (request.files ?? []) as Express.Multer.File[]) {
       const field = fieldName(file.fieldname);
       if (isPdf(file)) {
@@ -74,11 +79,11 @@ export class PdfUploadInterceptor implements NestInterceptor {
           mime: PDF_MIME,
         };
       } else {
-        errors[field] = ['Berkas harus berformat PDF.'];
+        errors[field] = [notPdf];
       }
     }
     if (Object.keys(errors).length > 0) {
-      throw new UnprocessableEntityException({ message: 'Berkas harus berformat PDF.', errors });
+      throw new UnprocessableEntityException({ message: notPdf, errors });
     }
 
     request.pdfUploads = uploads;
@@ -90,7 +95,7 @@ export class PdfUploadInterceptor implements NestInterceptor {
       this.read(request, response, (error: unknown) => {
         if (!error) return resolve();
         if (error instanceof MulterError && error.code === 'LIMIT_FILE_SIZE' && error.field) {
-          const message = `Ukuran berkas maksimal ${this.maxMb} MB.`;
+          const message = `Ukuran ${this.label} maksimal ${this.maxMb} MB.`;
           return reject(fieldError(fieldName(error.field), message));
         }
         // Too many parts, or a broken or interrupted multipart body

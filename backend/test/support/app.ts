@@ -151,6 +151,12 @@ export async function post(agent: Agent, url: string, body: object = {}) {
   return agent.post(url).set('X-CSRF-Token', token).send(body);
 }
 
+/** PUT with the CSRF token of the agent's session. */
+export async function put(agent: Agent, url: string, body: object = {}) {
+  const token = await csrf(agent);
+  return agent.put(url).set('X-CSRF-Token', token).send(body);
+}
+
 export interface TestFile {
   name?: string;
   type?: string;
