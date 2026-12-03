@@ -67,20 +67,38 @@ export function apiDelete<T>(path: string): Promise<T> {
   return write<T>('DELETE', path, {});
 }
 
+/** Text of the CSRF guard of the API: the request was refused before anything happened. */
+const CSRF_REFUSED = 'Token keamanan tidak valid. Muat ulang halaman, lalu coba lagi.';
+
 async function write<T>(
   method: 'POST' | 'PUT' | 'PATCH' | 'DELETE',
   path: string,
   body: object,
+  retry = true,
 ): Promise<T> {
   csrfToken ??= (await apiGet<{ csrfToken: string }>('auth/csrf')).csrfToken;
   const isForm = body instanceof FormData;
-  return send(path, {
-    method,
-    headers: {
-      // The browser sets the multipart type itself, with its boundary
-      ...(isForm ? {} : { 'Content-Type': 'application/json' }),
-      'X-CSRF-Token': csrfToken,
-    },
-    body: isForm ? body : JSON.stringify(body),
-  }) as Promise<T>;
+  try {
+    return (await send(path, {
+      method,
+      headers: {
+        // The browser sets the multipart type itself, with its boundary
+        ...(isForm ? {} : { 'Content-Type': 'application/json' }),
+        'X-CSRF-Token': csrfToken,
+      },
+      body: isForm ? body : JSON.stringify(body),
+    })) as T;
+  } catch (error) {
+    // The session changed meanwhile, for example a new login in another tab: ask for its token once
+    if (
+      retry &&
+      error instanceof ApiError &&
+      error.status === 403 &&
+      error.message === CSRF_REFUSED
+    ) {
+      csrfToken = null;
+      return write<T>(method, path, body, false);
+    }
+    throw error;
+  }
 }
