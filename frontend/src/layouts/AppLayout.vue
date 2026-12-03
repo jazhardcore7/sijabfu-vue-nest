@@ -181,3 +181,18 @@ async function logout() {
     </div>
   </div>
 </template>
+
+<style scoped>
+/* The long Admin Satker label must not squeeze the menu button; the profile menu shows it in full */
+.mobile-menu-btn {
+  flex-shrink: 0;
+}
+@media (max-width: 640px) {
+  .level-badge[data-level='admin_satker'] {
+    display: inline-block;
+    max-width: 104px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+}
+</style>
