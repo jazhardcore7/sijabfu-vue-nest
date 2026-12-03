@@ -6,6 +6,7 @@ import {
   createTestApp,
   createUser,
   createUsulan,
+  csrf,
   newAgent,
   signedIn,
   type Actor,
@@ -55,6 +56,7 @@ class RoleRoutesController {
 }
 
 const ALL: Role[] = ['pegawai', 'admin_satker', 'tim_jf', 'super_admin'];
+const STAFF: Role[] = ['tim_jf', 'super_admin'];
 const MATRIX: [string, Role[]][] = [
   ['/api/auth/me', ALL],
   ['/api/pelacakan', ['pegawai']],
@@ -63,12 +65,21 @@ const MATRIX: [string, Role[]][] = [
   ['/api/satker/pelacakan', ['admin_satker']],
   ['/api/verifikasi', ['tim_jf', 'super_admin']],
   ['/api/monitoring', ['tim_jf', 'super_admin']],
+  ['/api/regulasi', ALL],
+  ['/api/admin/regulasi', STAFF],
   ['/api/test/any', ALL],
   ['/api/test/pegawai', ['pegawai']],
   ['/api/test/admin-satker', ['admin_satker']],
   ['/api/test/chat', ['pegawai', 'admin_satker']],
   ['/api/test/staf', ['tim_jf', 'super_admin']],
   ['/api/test/super-admin', ['super_admin']],
+];
+/** Other routes of PRD 3.2, with the answer for an allowed role: no such record, or an empty form. */
+const OTHER_ROUTES: ['get' | 'post' | 'put' | 'delete', string, Role[], number][] = [
+  ['get', '/api/regulasi/99999/file', ALL, 404],
+  ['post', '/api/admin/regulasi', STAFF, 422],
+  ['put', '/api/admin/regulasi/99999', STAFF, 422],
+  ['delete', '/api/admin/regulasi/99999', STAFF, 404],
 ];
 
 describe('FR-RBAC-1 role guards', () => {
@@ -96,8 +107,20 @@ describe('FR-RBAC-1 role guards', () => {
     }
   });
 
+  it.each(Object.keys(ACTORS) as Actor[])('%s changes exactly its data', async (actor) => {
+    const agent = await signedIn(app, await createUser(app, ACTORS[actor]));
+    const token = await csrf(agent);
+
+    for (const [method, url, roles, allowed] of OTHER_ROUTES) {
+      const { status } = await agent[method](url).set('X-CSRF-Token', token);
+      const expected = roles.includes(ACTORS[actor].role) ? allowed : 403;
+      expect([method, url, status]).toEqual([method, url, expected]);
+    }
+  });
+
   it('answers 401 to guests on every route, and lets them use the login routes', async () => {
     for (const [url] of MATRIX) await newAgent(app).get(url).expect(401);
+    for (const [method, url] of OTHER_ROUTES) await newAgent(app)[method](url).expect(401);
     for (const url of ['csrf', 'config', 'sso/redirect']) {
       await newAgent(app).get(`/api/auth/${url}`).expect(200);
     }

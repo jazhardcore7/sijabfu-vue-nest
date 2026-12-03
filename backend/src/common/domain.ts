@@ -94,6 +94,15 @@ export const JENIS_USULAN: readonly string[] = [
   'Inpassing',
 ];
 
+/** FR-REG-1, in the order of the Regulasi page. */
+export const KATEGORI_REGULASI = [
+  'Peraturan Kepala BPS',
+  'Peraturan MenPAN-RB',
+  'Peraturan BKN',
+] as const;
+
+export const REGULASI_MAX_MB = 10;
+
 /** BPS province codes (FR-SATKER-3). */
 export const PROVINSI: Record<string, string> = {
   '11': 'Aceh',

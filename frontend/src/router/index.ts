@@ -3,12 +3,14 @@ import { createRouter, type Router, type RouteRecordRaw, type RouterHistory } fr
 import { setUnauthorizedHandler } from '../api/http';
 import AppLayout from '../layouts/AppLayout.vue';
 import ErrorPage from '../pages/ErrorPage.vue';
+import KelolaRegulasiPage from '../pages/KelolaRegulasiPage.vue';
 import LoginPage from '../pages/LoginPage.vue';
 import MonitoringPage from '../pages/MonitoringPage.vue';
 import PelacakanPage from '../pages/PelacakanPage.vue';
 import PengajuanPage from '../pages/PengajuanPage.vue';
 import PilihPegawaiPage from '../pages/PilihPegawaiPage.vue';
 import PlaceholderPage from '../pages/PlaceholderPage.vue';
+import RegulasiPage from '../pages/RegulasiPage.vue';
 import SatkerPelacakanDetailPage from '../pages/SatkerPelacakanDetailPage.vue';
 import SatkerPelacakanPage from '../pages/SatkerPelacakanPage.vue';
 import SatkerPengajuanPage from '../pages/SatkerPengajuanPage.vue';
@@ -140,8 +142,15 @@ export const routes: RouteRecordRaw[] = [
         undefined,
         MonitoringPage,
       ),
-      page('regulasi', 'regulasi', 'Regulasi'),
-      page('admin/regulasi', 'admin.regulasi.index', 'Regulasi', STAFF, 'Kelola Regulasi'),
+      page('regulasi', 'regulasi', 'Regulasi', undefined, undefined, RegulasiPage),
+      page(
+        'admin/regulasi',
+        'admin.regulasi.index',
+        'Regulasi',
+        STAFF,
+        'Kelola Regulasi',
+        KelolaRegulasiPage,
+      ),
       page('tim-kerja', 'tim-kerja', 'Tim Kerja'),
       page('chat', 'chat.index', 'Chat Box', ['pegawai', 'admin_satker']),
       page('messenger', 'messenger.index', 'Chat Box (Messenger)', STAFF, 'Messenger'),
@@ -169,7 +178,9 @@ export function createAppRouter(history: RouterHistory): Router {
   const router = createRouter({
     history,
     routes,
-    scrollBehavior: (_to, _from, saved) => saved ?? { top: 0 },
+    scrollBehavior: (to, from, saved) =>
+      // Regulasi searches while typing: the search box must not move
+      to.name === 'regulasi' && from.name === 'regulasi' ? false : (saved ?? { top: 0 }),
   });
 
   router.beforeEach(async (to) => {

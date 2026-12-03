@@ -2,7 +2,7 @@
 
 Local prototype of the BPS RI portal for Jabatan Fungsional competency-exam proposals. The specification is [docs/PRD.md](docs/PRD.md).
 
-**Status:** Phase 5 (Admin Satker). Login, roles, menus, layout and theme work. A pegawai can fill in and send a proposal with its eight PDF files, sync with the fake SIMPEG, fix and resend it, and follow it on Pelacakan Status. Tim JF and Super Admin can check each file and decide MS or TMS on Verifikasi, and issue the surat and upload the sertifikat on Monitoring; Super Admin can roll a status back. An Admin Satker can pick a pegawai of their province, submit, fix and resend proposals for them, and follow their own submissions. Status changes send no notifications until Phase 8. The other menu pages say "Halaman ini belum tersedia." until their phase is built.
+**Status:** Phase 6 (Regulasi). Login, roles, menus, layout and theme work. A pegawai can fill in and send a proposal with its eight PDF files, sync with the fake SIMPEG, fix and resend it, and follow it on Pelacakan Status. Tim JF and Super Admin can check each file and decide MS or TMS on Verifikasi, and issue the surat and upload the sertifikat on Monitoring; Super Admin can roll a status back. An Admin Satker can pick a pegawai of their province, submit, fix and resend proposals for them, and follow their own submissions. Every role can search, preview and download regulations; Tim JF and Super Admin upload, edit and delete them on Kelola Regulasi. Status changes send no notifications until Phase 8. The other menu pages say "Halaman ini belum tersedia." until their phase is built.
 
 ## Requirements
 
@@ -52,7 +52,7 @@ Backend tests use their own temporary SQLite files and upload folders, never `ba
 
 SQLite runs on one connection, so other queries wait while a `$transaction` is open ([sqlite-adapter.ts](backend/src/prisma/sqlite-adapter.ts)). Inside a transaction use only `tx`; a query on the client itself waits until the transaction times out.
 
-Uploaded files are in `backend/storage/private` under random names. Only `GET /api/files/:type/:id` serves them, after checking who asks. `UsulanFormService` and `MonitoringController` write new files before the transaction, remove them when it fails, and delete replaced files after the commit.
+Uploaded files are in `backend/storage/private` under random names. Only `GET /api/files/:type/:id` (proposals, after checking who asks) and `GET /api/regulasi/:id/file` (regulations, for every signed-in user) serve them. `UsulanFormService`, `MonitoringController` and `RegulasiService` write new files before the database change, remove them when it fails, and delete replaced files after the commit. A deleted regulation keeps its row (`deletedAt`) and its file, but no route returns them.
 
 ## Versions
 

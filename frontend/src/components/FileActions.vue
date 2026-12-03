@@ -2,9 +2,9 @@
 import { fileUrl } from '../api/usulan';
 import AppIcon from './AppIcon.vue';
 
-/** Preview in a new tab and download of one stored file (FR-PS-6). */
+/** Preview in a new tab and download of one stored file (FR-PS-6, FR-REG-1). */
 defineProps<{
-  type: 'berkas' | 'surat' | 'sertifikat';
+  type: 'berkas' | 'surat' | 'sertifikat' | 'regulasi';
   id: number;
   /** Name of the document, for screen readers. */
   label: string;

@@ -157,21 +157,28 @@ export async function put(agent: Agent, url: string, body: object = {}) {
   return agent.put(url).set('X-CSRF-Token', token).send(body);
 }
 
+/** DELETE with the CSRF token of the agent's session. */
+export async function del(agent: Agent, url: string) {
+  const token = await csrf(agent);
+  return agent.delete(url).set('X-CSRF-Token', token);
+}
+
 export interface TestFile {
   name?: string;
   type?: string;
   content?: Buffer | string;
 }
 
-/** Multipart POST with the CSRF token; `files` by multipart field name. */
+/** Multipart POST or PUT with the CSRF token; `files` by multipart field name. */
 export async function postForm(
   agent: Agent,
   url: string,
   fields: Record<string, string>,
   files: Record<string, TestFile> = {},
+  method: 'post' | 'put' = 'post',
 ) {
   const token = await csrf(agent);
-  const form = agent.post(url).set('X-CSRF-Token', token).field(fields);
+  const form = agent[method](url).set('X-CSRF-Token', token).field(fields);
   for (const [field, file] of Object.entries(files)) {
     form.attach(field, Buffer.from(file.content ?? '%PDF-1.4 uji'), {
       filename: file.name ?? 'berkas.pdf',

@@ -91,11 +91,12 @@ export interface PelacakanData {
   empty: 'draft' | 'can_submit' | 'cannot_submit' | null;
 }
 
-/** GET files/:type/:id (FR-PS-6) */
+/** GET files/:type/:id (FR-PS-6) and GET regulasi/:id/file (FR-REG-1) */
 export function fileUrl(
-  type: 'berkas' | 'surat' | 'sertifikat',
+  type: 'berkas' | 'surat' | 'sertifikat' | 'regulasi',
   id: number,
   mode: 'preview' | 'download',
 ): string {
-  return `/api/files/${type}/${id}?mode=${mode}`;
+  const path = type === 'regulasi' ? `regulasi/${id}/file` : `files/${type}/${id}`;
+  return `/api/${path}?mode=${mode}`;
 }

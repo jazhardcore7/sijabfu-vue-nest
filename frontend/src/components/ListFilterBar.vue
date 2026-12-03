@@ -5,13 +5,17 @@ import type { StaffFilters } from '../api/staff';
 import AppIcon from './AppIcon.vue';
 
 /** Search and the given filters of a list, kept in the address (FR-SATKER-14, FR-SATKER-18). */
-const props = defineProps<{
-  filters: Partial<StaffFilters>;
-  /** Keeps the ids unique. */
-  prefix: string;
-  applyLabel: string;
-  resetLabel: string;
-}>();
+const props = withDefaults(
+  defineProps<{
+    filters: Partial<StaffFilters>;
+    /** Keeps the ids unique. */
+    prefix: string;
+    applyLabel: string;
+    resetLabel: string;
+    searchLabel?: string;
+  }>(),
+  { searchLabel: 'Cari NIP atau nama pegawai' },
+);
 
 const KEYS = ['q', 'status', 'satker', 'provinsi'] as const;
 const keys = computed(() => KEYS.filter((key) => key === 'q' || props.filters[key]));
@@ -40,13 +44,13 @@ function apply() {
   <form class="filter-bar" role="search" @submit.prevent="apply">
     <div class="search-input-wrapper">
       <AppIcon name="search" class="search-icon" />
-      <label :for="`${prefix}-q`" class="sr-only">Cari NIP atau nama pegawai</label>
+      <label :for="`${prefix}-q`" class="sr-only">{{ searchLabel }}</label>
       <input
         :id="`${prefix}-q`"
         v-model="values.q"
         type="search"
         class="search-input"
-        placeholder="Cari NIP atau nama pegawai..."
+        :placeholder="`${searchLabel}...`"
       />
     </div>
     <template v-if="filters.status">

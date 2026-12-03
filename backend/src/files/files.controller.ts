@@ -1,20 +1,18 @@
-import { createReadStream } from 'node:fs';
 import {
   Controller,
   ForbiddenException,
   Get,
-  Header,
   NotFoundException,
   Param,
   Query,
-  StreamableFile,
+  type StreamableFile,
 } from '@nestjs/common';
 import { CurrentUser } from '../common/decorators';
 import type { User, Usulan } from '../generated/prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { UsulanPolicy } from '../usulan/usulan.policy';
-import { contentDisposition } from './content-disposition';
 import { FileStorage } from './file-storage.service';
+import { pdfResponse, PrivatePdf } from './pdf-response';
 
 interface UsulanFile {
   usulan: Usulan;
@@ -32,8 +30,7 @@ export class FilesController {
   ) {}
 
   @Get(':type/:id')
-  @Header('X-Content-Type-Options', 'nosniff')
-  @Header('Cache-Control', 'private, no-store')
+  @PrivatePdf()
   async show(
     @CurrentUser() user: User,
     @Param('type') type: string,
@@ -53,11 +50,7 @@ export class FilesController {
 
     const stored = await this.storage.find(file.path);
     if (!stored) throw new NotFoundException('Dokumen belum diunggah.');
-    return new StreamableFile(createReadStream(stored.path), {
-      type: 'application/pdf',
-      length: stored.size,
-      disposition: contentDisposition(mode === 'preview' ? 'inline' : 'attachment', file.name),
-    });
+    return pdfResponse(stored, mode, file.name);
   }
 
   private async lookUp(type: string, id: number): Promise<UsulanFile | null> {

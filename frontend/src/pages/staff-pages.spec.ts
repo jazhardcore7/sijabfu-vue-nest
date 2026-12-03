@@ -123,10 +123,11 @@ describe('Verifikasi list', () => {
     expect(wrapper.get<HTMLSelectElement>('#vb-provinsi').element.value).toBe('');
 
     // Leaving the page asks for nothing more
-    const before = requests().length;
+    const verifikasi = () => requests().filter(({ url }) => url.startsWith('/api/verifikasi'));
+    const before = verifikasi().length;
     await router.push('/regulasi');
     await flushPromises();
-    expect(requests()).toHaveLength(before);
+    expect(verifikasi()).toHaveLength(before);
   });
 
   it('has an empty state, and an error state with a way to try again', async () => {
