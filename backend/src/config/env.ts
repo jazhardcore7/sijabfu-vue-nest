@@ -19,6 +19,21 @@ export function databaseUrl(): string {
 /** FR-AUTH-3: NIP and password login, on by default except in production. */
 export function authLocalEnabled(): boolean {
   const value = process.env.AUTH_LOCAL_ENABLED;
-  if (value === undefined || value === '') return process.env.NODE_ENV !== 'production';
+  if (value === undefined || value === '') return !isProduction();
   return value.toLowerCase() === 'true' || value === '1';
+}
+
+/** Uploaded files live outside any static directory. STORAGE_DIR is only set by the tests. */
+export function storageRoot(): string {
+  return process.env.STORAGE_DIR || join(BACKEND_ROOT, 'storage/private');
+}
+
+export function isProduction(): boolean {
+  return process.env.NODE_ENV === 'production';
+}
+
+export function sessionSecret(): string {
+  const secret = process.env.SESSION_SECRET;
+  if (!secret) throw new Error('SESSION_SECRET is empty. Run "npm run db:setup" first.');
+  return secret;
 }

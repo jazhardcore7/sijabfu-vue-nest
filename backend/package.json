@@ -4,19 +4,28 @@
   "private": true,
   "scripts": {
     "prisma:generate": "prisma generate",
-    "db:migrate": "prisma migrate deploy",
+    "db:migrate": "prisma generate && prisma migrate deploy",
     "dev": "nest start --watch",
     "build": "nest build",
     "start": "node dist/main",
     "lint": "eslint . && tsc --noEmit",
-    "test": "jest"
+    "test": "jest",
+    "setup:env": "node scripts/setup-env.mjs",
+    "db:seed": "ts-node prisma/seed.ts",
+    "seed:accounts": "ts-node scripts/seed-accounts.ts"
   },
   "dependencies": {
     "@nestjs/common": "11.2.12",
     "@nestjs/core": "11.2.12",
     "@nestjs/platform-express": "11.2.12",
+    "@nestjs/throttler": "6.8.0",
     "@prisma/adapter-better-sqlite3": "7.10.1",
     "@prisma/client": "7.10.1",
+    "argon2": "0.45.2",
+    "class-transformer": "0.5.1",
+    "class-validator": "0.15.1",
+    "express-session": "1.19.0",
+    "helmet": "8.3.0",
     "reflect-metadata": "0.2.2",
     "rxjs": "7.8.2"
   },
@@ -26,6 +35,7 @@
     "@nestjs/schematics": "11.1.0",
     "@nestjs/testing": "11.2.12",
     "@types/express": "5.0.6",
+    "@types/express-session": "1.19.0",
     "@types/jest": "30.0.0",
     "@types/node": "22.20.7",
     "@types/supertest": "7.2.1",
@@ -36,6 +46,7 @@
     "prisma": "7.10.1",
     "supertest": "7.3.2",
     "ts-jest": "29.4.15",
+    "ts-node": "10.9.2",
     "typescript": "5.9.3",
     "typescript-eslint": "8.74.0"
   },
@@ -61,6 +72,9 @@
     },
     "testEnvironment": "node",
     "globalSetup": "<rootDir>/test/global-setup.ts",
-    "globalTeardown": "<rootDir>/test/global-teardown.ts"
+    "globalTeardown": "<rootDir>/test/global-teardown.ts",
+    "setupFiles": [
+      "<rootDir>/test/setup-file.ts"
+    ]
   }
 }

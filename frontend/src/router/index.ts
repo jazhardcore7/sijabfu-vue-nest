@@ -1,6 +1,135 @@
-import { createRouter, createWebHistory, type RouteRecordRaw } from 'vue-router';
-import StartPage from '../pages/StartPage.vue';
+import { createRouter, type Router, type RouteRecordRaw, type RouterHistory } from 'vue-router';
+import { setUnauthorizedHandler } from '../api/http';
+import AppLayout from '../layouts/AppLayout.vue';
+import ErrorPage from '../pages/ErrorPage.vue';
+import LoginPage from '../pages/LoginPage.vue';
+import PlaceholderPage from '../pages/PlaceholderPage.vue';
+import SsoSimulasiPage from '../pages/SsoSimulasiPage.vue';
+import { useAuthStore, type Role } from '../stores/auth';
+import { useFlashStore } from '../stores/flash';
 
-export const routes: RouteRecordRaw[] = [{ path: '/', component: StartPage }];
+declare module 'vue-router' {
+  interface RouteMeta {
+    title?: string;
+    breadcrumb?: string;
+    /** Page for guests only: login and the SSO simulation. */
+    guest?: boolean;
+    /** Roles that may open the page; every signed-in user when missing. */
+    roles?: Role[];
+  }
+}
 
-export const router = createRouter({ history: createWebHistory(), routes });
+const STAFF: Role[] = ['tim_jf', 'super_admin'];
+const portal = (title: string) => `Portal JF BPS RI - ${title}`;
+
+/** A page of a later phase. The server decides on access; `roles` only avoids useless pages. */
+function page(
+  path: string,
+  name: string,
+  breadcrumb: string,
+  roles?: Role[],
+  title = breadcrumb,
+): RouteRecordRaw {
+  return {
+    path,
+    name,
+    component: PlaceholderPage,
+    meta: { title: portal(title), breadcrumb, roles },
+  };
+}
+
+export const routes: RouteRecordRaw[] = [
+  {
+    path: '/login',
+    name: 'login',
+    component: LoginPage,
+    meta: { guest: true, title: 'Login - SIGMA JF BPS RI' },
+  },
+  {
+    path: '/sso-simulasi',
+    name: 'sso-simulasi',
+    component: SsoSimulasiPage,
+    meta: { guest: true, title: 'Simulasi SSO (Lokal) - SIGMA JF' },
+  },
+  {
+    path: '/',
+    component: AppLayout,
+    children: [
+      { path: '', redirect: '/dashboard' },
+      page('dashboard', 'dashboard', 'Dashboard'),
+      page('alur-layanan', 'alur-layanan', 'Alur Layanan'),
+      page('pengajuan', 'pengajuan', 'Pengajuan Usulan', ['pegawai']),
+      page('pelacakan-status', 'pelacakan-status', 'Pelacakan Status', ['pegawai']),
+      page('satker/pengajuan', 'satker.pengajuan.index', 'Pengajuan Usulan', ['admin_satker']),
+      page('satker/pelacakan', 'satker.pelacakan.index', 'Pelacakan Status', ['admin_satker']),
+      page('verifikasi', 'verifikasi.index', 'Verifikasi Berkas Usulan Pegawai', STAFF),
+      page('monitoring', 'monitoring.index', 'Monitoring Progress UKOM', STAFF),
+      page('regulasi', 'regulasi', 'Regulasi'),
+      page('admin/regulasi', 'admin.regulasi.index', 'Regulasi', STAFF, 'Kelola Regulasi'),
+      page('tim-kerja', 'tim-kerja', 'Tim Kerja'),
+      page('chat', 'chat.index', 'Chat Box', ['pegawai', 'admin_satker']),
+      page('messenger', 'messenger.index', 'Chat Box (Messenger)', STAFF, 'Messenger'),
+      page('admin/users', 'admin.users', 'Daftar User', ['super_admin']),
+      page('admin/sso-sync', 'admin.sso-sync', 'Sinkronisasi Data SSO', ['super_admin']),
+      {
+        path: '403',
+        name: 'forbidden',
+        component: ErrorPage,
+        props: { code: 403 },
+        meta: { title: portal('403'), breadcrumb: 'Akses ditolak' },
+      },
+      {
+        path: ':path(.*)*',
+        name: 'not-found',
+        component: ErrorPage,
+        props: { code: 404 },
+        meta: { title: portal('404'), breadcrumb: 'Halaman tidak ditemukan' },
+      },
+    ],
+  },
+];
+
+export function createAppRouter(history: RouterHistory): Router {
+  const router = createRouter({ history, routes });
+
+  router.beforeEach(async (to) => {
+    const auth = useAuthStore();
+    try {
+      await auth.refresh();
+    } catch (error) {
+      if (auth.user || to.meta.guest) return true;
+      useFlashStore().show('error', error instanceof Error ? error.message : String(error));
+      return { name: 'login', query: { redirect: to.fullPath } };
+    }
+
+    if (!auth.user) {
+      return to.meta.guest ? true : { name: 'login', query: { redirect: to.fullPath } };
+    }
+    if (to.meta.guest) return { name: 'dashboard' };
+
+    const allowed = !to.meta.roles || to.meta.roles.includes(auth.user.role);
+    if (!allowed || (to.name === 'pengajuan' && !auth.user.canSubmitUsulan)) {
+      return { name: 'forbidden' };
+    }
+    return true;
+  });
+
+  router.afterEach((to) => {
+    document.title = to.meta.title ?? 'SIGMA JF BPS RI';
+  });
+
+  setUnauthorizedHandler((error) => {
+    const auth = useAuthStore();
+    const wasSignedIn = auth.user !== null;
+    auth.user = null;
+    // Guests also get a 401 when the router asks who is signed in: no message for them.
+    // `errors` is only set for a deactivated account
+    if (wasSignedIn || error.errors.nip) useFlashStore().show('error', error.message);
+    const current = router.currentRoute.value;
+    if (wasSignedIn && !current.meta.guest) {
+      void router.push({ name: 'login', query: { redirect: current.fullPath } });
+    }
+  });
+
+  return router;
+}

@@ -1,0 +1,102 @@
+import type { INestApplication, Type } from '@nestjs/common';
+import { Test } from '@nestjs/testing';
+import { hash } from 'argon2';
+import request from 'supertest';
+import type { App } from 'supertest/types';
+import { AppModule } from '../../src/app.module';
+import { setupApp } from '../../src/app.setup';
+import type { Role } from '../../src/common/domain';
+import type { User } from '../../src/generated/prisma/client';
+import type { UserUncheckedCreateInput } from '../../src/generated/prisma/models';
+import { PrismaService } from '../../src/prisma/prisma.service';
+
+export type TestApp = INestApplication<App>;
+export type Agent = ReturnType<typeof request.agent>;
+
+export const TEST_PASSWORD = 'rahasia-uji';
+
+/** Real app (same guards, session and pipes); `controllers` adds test-only routes. */
+export async function createTestApp(controllers: Type[] = []): Promise<TestApp> {
+  const module = await Test.createTestingModule({ imports: [AppModule], controllers }).compile();
+  const app = module.createNestApplication<TestApp>({ logger: false });
+  await setupApp(app);
+  await app.init();
+  return app;
+}
+
+/** The actors of the permission matrix (PRD 3.2). */
+export const ACTORS = {
+  pegawai_pusat: { role: 'pegawai', satkerTipe: 'pusat', satkerKode: '0000' },
+  pegawai_daerah: {
+    role: 'pegawai',
+    satkerTipe: 'provinsi',
+    satkerKode: '3200',
+    provinsiKode: '32',
+  },
+  pegawai_tanpa_satker: { role: 'pegawai', satkerTipe: null },
+  admin_satker: {
+    role: 'admin_satker',
+    satkerTipe: 'provinsi',
+    satkerKode: '3200',
+    provinsiKode: '32',
+  },
+  tim_jf: { role: 'tim_jf', satkerTipe: 'pusat', satkerKode: '0000' },
+  super_admin: { role: 'super_admin', satkerTipe: 'pusat', satkerKode: '0000' },
+} as const satisfies Record<string, Partial<User> & { role: Role }>;
+export type Actor = keyof typeof ACTORS;
+
+let sequence = 0;
+let passwordHash: Promise<string> | undefined;
+
+export async function createUser(
+  app: TestApp,
+  data: Partial<UserUncheckedCreateInput> = {},
+): Promise<User> {
+  sequence += 1;
+  const nip = String(900000000000000000n + BigInt(sequence));
+  return app.get(PrismaService).user.create({
+    data: {
+      nip,
+      name: `Pengguna Uji ${sequence}`,
+      email: `uji${sequence}@example.test`,
+      satkerTipe: 'pusat',
+      passwordHash: await (passwordHash ??= hash(TEST_PASSWORD)),
+      ...data,
+    },
+  });
+}
+
+export function newAgent(app: TestApp): Agent {
+  return request.agent(app.getHttpServer());
+}
+
+export async function csrf(agent: Agent): Promise<string> {
+  const response = await agent.get('/api/auth/csrf').expect(200);
+  return (response.body as { csrfToken: string }).csrfToken;
+}
+
+/** POST with the CSRF token of the agent's session. */
+export async function post(agent: Agent, url: string, body: object = {}) {
+  // First the token: a request takes the agent's cookies when it is created
+  const token = await csrf(agent);
+  return agent.post(url).set('X-CSRF-Token', token).send(body);
+}
+
+export async function ssoState(agent: Agent): Promise<string> {
+  const response = await agent.get('/api/auth/sso/redirect').expect(200);
+  const { url } = response.body as { url: string };
+  return new URL(url, 'http://localhost').searchParams.get('state')!;
+}
+
+/** Full fake SSO flow. */
+export async function ssoLogin(agent: Agent, nip: string) {
+  const state = await ssoState(agent);
+  return agent.get('/api/auth/sso/callback').query({ state, nip });
+}
+
+export async function signedIn(app: TestApp, user: User): Promise<Agent> {
+  const agent = newAgent(app);
+  const response = await ssoLogin(agent, user.nip);
+  if (response.status !== 200) throw new Error(`Login failed: ${JSON.stringify(response.body)}`);
+  return agent;
+}

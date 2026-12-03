@@ -1,0 +1,47 @@
+import type { IconName } from '../components/icons';
+import type { AuthUser, Role } from '../stores/auth';
+
+export interface MenuItem {
+  label: string;
+  /** Vue Router route name; the names follow the Laravel app. */
+  route: string;
+  icon: IconName;
+}
+
+/** Menus per role, with the exact labels of PRD 3.3 (FR-DASH-2). */
+const MENUS: Record<Role, MenuItem[]> = {
+  pegawai: [
+    { label: 'Dashboard', route: 'dashboard', icon: 'dashboard' },
+    { label: 'Pengajuan Usulan', route: 'pengajuan', icon: 'file-plus' },
+    { label: 'Pelacakan Status', route: 'pelacakan-status', icon: 'activity' },
+    { label: 'Regulasi', route: 'regulasi', icon: 'book' },
+    { label: 'Tim Kerja', route: 'tim-kerja', icon: 'users' },
+    { label: 'Chat Box', route: 'chat.index', icon: 'message' },
+  ],
+  admin_satker: [
+    { label: 'Dashboard', route: 'dashboard', icon: 'dashboard' },
+    { label: 'Pengajuan Usulan', route: 'satker.pengajuan.index', icon: 'file-plus' },
+    { label: 'Pelacakan Status', route: 'satker.pelacakan.index', icon: 'activity' },
+    { label: 'Regulasi', route: 'regulasi', icon: 'book' },
+    { label: 'Tim Kerja', route: 'tim-kerja', icon: 'users' },
+    { label: 'Chat Box', route: 'chat.index', icon: 'message' },
+  ],
+  tim_jf: [
+    { label: 'Dashboard', route: 'dashboard', icon: 'dashboard' },
+    { label: 'Verifikasi Berkas Usulan Pegawai', route: 'verifikasi.index', icon: 'search-check' },
+    { label: 'Monitoring Progress UKOM', route: 'monitoring.index', icon: 'bar-chart' },
+    { label: 'Regulasi', route: 'admin.regulasi.index', icon: 'book' },
+    { label: 'Chat Box (Messenger)', route: 'messenger.index', icon: 'message' },
+  ],
+  super_admin: [
+    { label: 'Dashboard', route: 'dashboard', icon: 'dashboard' },
+    { label: 'Sinkronisasi Data SSO', route: 'admin.sso-sync', icon: 'refresh' },
+    { label: 'Monitoring Progress UKOM', route: 'monitoring.index', icon: 'bar-chart' },
+    { label: 'Regulasi', route: 'admin.regulasi.index', icon: 'book' },
+    { label: 'Daftar User', route: 'admin.users', icon: 'user-cog' },
+  ],
+};
+
+export function menuFor(user: AuthUser): MenuItem[] {
+  return MENUS[user.role].filter((item) => item.route !== 'pengajuan' || user.canSubmitUsulan);
+}

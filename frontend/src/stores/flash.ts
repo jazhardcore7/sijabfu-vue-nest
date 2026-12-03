@@ -1,0 +1,25 @@
+import { defineStore } from 'pinia';
+import { ref } from 'vue';
+
+interface Flash {
+  type: 'success' | 'error' | 'info';
+  message: string;
+}
+
+/** One message for the next page, such as the welcome text after login. */
+export const useFlashStore = defineStore('flash', () => {
+  const current = ref<Flash | null>(null);
+
+  function show(type: Flash['type'], message: string) {
+    current.value = { type, message };
+  }
+
+  /** Returns the message once. */
+  function take(): Flash | null {
+    const flash = current.value;
+    current.value = null;
+    return flash;
+  }
+
+  return { show, take };
+});

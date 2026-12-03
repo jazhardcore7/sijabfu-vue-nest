@@ -9,6 +9,179 @@ datasource db {
   provider = "sqlite"
 }
 
+// Enum-like strings have their TypeScript unions in src/common/domain.ts (PRD 6.1)
+
+model User {
+  id           Int      @id @default(autoincrement())
+  nip          String   @unique
+  ssoId        String?  @unique
+  name         String
+  email        String   @unique
+  passwordHash String
+  role         String   @default("pegawai")
+  isActive     Boolean  @default(true)
+  jabatan      String?
+  unitKerja    String?
+  bidang       String?
+  fotoPath     String?
+  kontak       String?
+  satkerTipe   String?
+  satkerKode   String?
+  provinsiKode String?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  usulan          Usulan[]          @relation("pegawai")
+  usulanSubmitted Usulan[]          @relation("submitter")
+  usulanVerified  Usulan[]          @relation("verifier")
+  statusLogs      UsulanStatusLog[]
+  regulasi        Regulasi[]
+  chatThread      ChatThread?
+  chatMessages    ChatMessage[]
+  notifications   Notification[]
+  ssoSyncLogs     SsoSyncLog[]
+
+  @@index([satkerTipe])
+  @@index([provinsiKode])
+}
+
+model Usulan {
+  id                Int       @id @default(autoincrement())
+  userId            Int
+  submittedById     Int
+  namaLengkap       String
+  nip               String
+  email             String
+  jabatanFungsional String
+  jenisUsulan       String
+  nomorSurat        String
+  halSurat          String
+  satuanKerja       String
+  statusKey         String?
+  hasilVerifikasi   String?
+  catatan           String?
+  verifiedById      Int?
+  verifiedAt        DateTime?
+  suratUsulanPath   String?
+  sertifikatPath    String?
+  hasilUkom         String?
+  submittedAt       DateTime?
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+
+  user        User              @relation("pegawai", fields: [userId], references: [id])
+  submittedBy User              @relation("submitter", fields: [submittedById], references: [id])
+  verifiedBy  User?             @relation("verifier", fields: [verifiedById], references: [id])
+  berkas      UsulanBerkas[]
+  statusLogs  UsulanStatusLog[]
+
+  @@index([statusKey])
+  @@index([userId])
+  @@index([submittedById])
+}
+
+model UsulanBerkas {
+  id               Int      @id @default(autoincrement())
+  usulanId         Int
+  jenisPersyaratan String
+  filePath         String
+  originalName     String
+  mime             String
+  size             Int
+  pemeriksaan      String?
+  catatan          String?
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  usulan Usulan @relation(fields: [usulanId], references: [id], onDelete: Cascade)
+
+  @@unique([usulanId, jenisPersyaratan])
+}
+
+model UsulanStatusLog {
+  id         Int      @id @default(autoincrement())
+  usulanId   Int
+  actorId    Int
+  fromStatus String?
+  toStatus   String
+  catatan    String?
+  createdAt  DateTime @default(now())
+
+  usulan Usulan @relation(fields: [usulanId], references: [id], onDelete: Cascade)
+  actor  User   @relation(fields: [actorId], references: [id])
+}
+
+model Regulasi {
+  id           Int       @id @default(autoincrement())
+  judul        String
+  kategori     String
+  nomor        String
+  tahun        Int
+  filePath     String?
+  uploadedById Int?
+  deletedAt    DateTime?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  uploadedBy User? @relation(fields: [uploadedById], references: [id])
+}
+
+model ChatThread {
+  id            Int       @id @default(autoincrement())
+  ownerId       Int       @unique
+  lastMessageAt DateTime?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  owner    User          @relation(fields: [ownerId], references: [id])
+  messages ChatMessage[]
+
+  @@index([lastMessageAt])
+}
+
+model ChatMessage {
+  id        Int       @id @default(autoincrement())
+  threadId  Int
+  senderId  Int
+  body      String
+  readAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  thread ChatThread @relation(fields: [threadId], references: [id], onDelete: Cascade)
+  sender User       @relation(fields: [senderId], references: [id])
+}
+
+model Notification {
+  id        Int       @id @default(autoincrement())
+  userId    Int
+  kategori  String
+  event     String
+  judul     String
+  pesan     String
+  url       String
+  data      String
+  readAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id])
+
+  @@index([userId])
+}
+
+model SsoSyncLog {
+  id                 Int       @id @default(autoincrement())
+  triggeredById      Int
+  startedAt          DateTime
+  finishedAt         DateTime?
+  createdCount       Int       @default(0)
+  updatedCount       Int       @default(0)
+  failedCount        Int       @default(0)
+  satkerMissingCount Int       @default(0)
+  error              String?
+
+  triggeredBy User @relation(fields: [triggeredById], references: [id])
+}
+
 model Session {
   sid       String   @id
   data      String
