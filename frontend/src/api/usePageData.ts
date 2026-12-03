@@ -7,18 +7,29 @@ import {
   type MaybeRefOrGetter,
   type Ref,
 } from 'vue';
-import { useRoute, useRouter, type RouteLocationNormalizedLoaded } from 'vue-router';
+import {
+  useRoute,
+  useRouter,
+  type RouteLocationNormalizedLoaded,
+  type RouteLocationRaw,
+} from 'vue-router';
 import { useFlashStore } from '../stores/flash';
 import { ApiError, apiGet } from './http';
 
+interface PageOptions {
+  /** A 404 opens the 404 page: for a page about one record. */
+  notFoundPage?: boolean;
+  /** A 422 opens this page, with the reason. */
+  refusedRoute?: RouteLocationRaw;
+}
+
 /**
  * Data of a page, loaded at once and again when the path changes. `load` refreshes it, keeps the old
- * data meanwhile, and tells whether it worked. With `notFoundPage` a 404 opens the 404 page: for a
- * page about one record.
+ * data meanwhile, and tells whether it worked.
  */
 export function usePageData<T>(
   path: MaybeRefOrGetter<string>,
-  { notFoundPage = false } = {},
+  { notFoundPage = false, refusedRoute }: PageOptions = {},
 ): {
   data: Ref<T | null>;
   error: Ref<string | null>;
@@ -46,6 +57,9 @@ export function usePageData<T>(
       if (reason instanceof ApiError && reason.status === 403) {
         flash.show('error', message);
         await router.replace({ name: 'forbidden' });
+      } else if (refusedRoute && reason instanceof ApiError && reason.status === 422) {
+        flash.show('error', message);
+        await router.replace(refusedRoute);
       } else if (notFoundPage && reason instanceof ApiError && reason.status === 404) {
         // Keeps the address
         const { path: current, query } = router.currentRoute.value;

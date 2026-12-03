@@ -39,6 +39,7 @@ describe('Route guards', () => {
     ['/pengajuan', ['pegawai_pusat']],
     ['/pelacakan-status', ['pegawai_pusat', 'pegawai_daerah', 'pegawai_tanpa_satker']],
     ['/satker/pengajuan', ['admin_satker']],
+    ['/satker/pengajuan/pilih-pegawai', ['admin_satker']],
     ['/satker/pelacakan', ['admin_satker']],
     ['/chat', ['pegawai_pusat', 'pegawai_daerah', 'pegawai_tanpa_satker', 'admin_satker']],
     ['/verifikasi', STAFF],

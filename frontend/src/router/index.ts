@@ -7,7 +7,13 @@ import LoginPage from '../pages/LoginPage.vue';
 import MonitoringPage from '../pages/MonitoringPage.vue';
 import PelacakanPage from '../pages/PelacakanPage.vue';
 import PengajuanPage from '../pages/PengajuanPage.vue';
+import PilihPegawaiPage from '../pages/PilihPegawaiPage.vue';
 import PlaceholderPage from '../pages/PlaceholderPage.vue';
+import SatkerPelacakanDetailPage from '../pages/SatkerPelacakanDetailPage.vue';
+import SatkerPelacakanPage from '../pages/SatkerPelacakanPage.vue';
+import SatkerPengajuanPage from '../pages/SatkerPengajuanPage.vue';
+import SatkerUsulanBaruPage from '../pages/SatkerUsulanBaruPage.vue';
+import SatkerUsulanPage from '../pages/SatkerUsulanPage.vue';
 import SsoSimulasiPage from '../pages/SsoSimulasiPage.vue';
 import VerifikasiDetailPage from '../pages/VerifikasiDetailPage.vue';
 import VerifikasiPage from '../pages/VerifikasiPage.vue';
@@ -26,6 +32,7 @@ declare module 'vue-router' {
 }
 
 const STAFF: Role[] = ['tim_jf', 'super_admin'];
+const ADMIN_SATKER: Role[] = ['admin_satker'];
 const VERIFIKASI = 'Verifikasi Berkas Usulan Pegawai';
 const portal = (title: string) => `Portal JF BPS RI - ${title}`;
 
@@ -75,8 +82,54 @@ export const routes: RouteRecordRaw[] = [
         undefined,
         PelacakanPage,
       ),
-      page('satker/pengajuan', 'satker.pengajuan.index', 'Pengajuan Usulan', ['admin_satker']),
-      page('satker/pelacakan', 'satker.pelacakan.index', 'Pelacakan Status', ['admin_satker']),
+      page(
+        'satker/pengajuan',
+        'satker.pengajuan.index',
+        'Pengajuan Usulan',
+        ADMIN_SATKER,
+        undefined,
+        SatkerPengajuanPage,
+      ),
+      page(
+        'satker/pengajuan/pilih-pegawai',
+        'satker.pengajuan.pilih-pegawai',
+        'Pengajuan Usulan',
+        ADMIN_SATKER,
+        'Pilih Pegawai',
+        PilihPegawaiPage,
+      ),
+      page(
+        'satker/pengajuan/baru/:pegawaiId',
+        'satker.pengajuan.create',
+        'Pengajuan Usulan',
+        ADMIN_SATKER,
+        undefined,
+        SatkerUsulanBaruPage,
+      ),
+      page(
+        'satker/pengajuan/:id',
+        'satker.pengajuan.edit',
+        'Pengajuan Usulan',
+        ADMIN_SATKER,
+        undefined,
+        SatkerUsulanPage,
+      ),
+      page(
+        'satker/pelacakan',
+        'satker.pelacakan.index',
+        'Pelacakan Status',
+        ADMIN_SATKER,
+        undefined,
+        SatkerPelacakanPage,
+      ),
+      page(
+        'satker/pelacakan/:id',
+        'satker.pelacakan.show',
+        'Pelacakan Status',
+        ADMIN_SATKER,
+        undefined,
+        SatkerPelacakanDetailPage,
+      ),
       page('verifikasi', 'verifikasi.index', VERIFIKASI, STAFF, undefined, VerifikasiPage),
       page('verifikasi/:id', 'verifikasi.show', VERIFIKASI, STAFF, undefined, VerifikasiDetailPage),
       page(

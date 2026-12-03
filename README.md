@@ -2,7 +2,7 @@
 
 Local prototype of the BPS RI portal for Jabatan Fungsional competency-exam proposals. The specification is [docs/PRD.md](docs/PRD.md).
 
-**Status:** Phase 4 (Verifikasi and Monitoring). Login, roles, menus, layout and theme work. A pegawai can fill in and send a proposal with its eight PDF files, sync with the fake SIMPEG, fix and resend it, and follow it on Pelacakan Status. Tim JF and Super Admin can check each file and decide MS or TMS on Verifikasi, and issue the surat and upload the sertifikat on Monitoring; Super Admin can roll a status back. The Admin Satker pages come in Phase 5. Status changes send no notifications until Phase 8. The other menu pages say "Halaman ini belum tersedia." until their phase is built.
+**Status:** Phase 5 (Admin Satker). Login, roles, menus, layout and theme work. A pegawai can fill in and send a proposal with its eight PDF files, sync with the fake SIMPEG, fix and resend it, and follow it on Pelacakan Status. Tim JF and Super Admin can check each file and decide MS or TMS on Verifikasi, and issue the surat and upload the sertifikat on Monitoring; Super Admin can roll a status back. An Admin Satker can pick a pegawai of their province, submit, fix and resend proposals for them, and follow their own submissions. Status changes send no notifications until Phase 8. The other menu pages say "Halaman ini belum tersedia." until their phase is built.
 
 ## Requirements
 

@@ -6,18 +6,16 @@ import { useListPath, usePageData } from '../api/usePageData';
 import AppAlert from '../components/AppAlert.vue';
 import AppIcon from '../components/AppIcon.vue';
 import EmptyState from '../components/EmptyState.vue';
+import ListFilterBar from '../components/ListFilterBar.vue';
 import MonitoringCard from '../components/MonitoringCard.vue';
 import PageState from '../components/PageState.vue';
 import PaginationNav from '../components/PaginationNav.vue';
-import StaffFilterBar from '../components/StaffFilterBar.vue';
-import { useFlashStore } from '../stores/flash';
+import { useFlashStore, type Flash } from '../stores/flash';
 
 const route = useRoute();
 const { data, error, load } = usePageData<MonitoringData>(useListPath('monitoring'));
 
-const notice = ref<{ type: 'success' | 'error' | 'info'; message: string } | null>(
-  useFlashStore().take(),
-);
+const notice = ref<Flash | null>(useFlashStore().take());
 const alerts = useTemplateRef('alerts');
 
 /** The cards with counts are links that keep the other filters. */
@@ -81,7 +79,7 @@ async function done(result: { type: 'success' | 'error'; message: string; refres
     </div>
 
     <div class="stack">
-      <StaffFilterBar
+      <ListFilterBar
         v-if="data"
         class="card filter-bar--card"
         :filters="data.filters"

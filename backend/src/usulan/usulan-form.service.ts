@@ -15,6 +15,9 @@ import type { UsulanFormDto } from './dto/usulan-form.dto';
 import { UsulanStateMachine } from './usulan-state-machine';
 import { isEditable, UsulanPolicy } from './usulan.policy';
 
+/** FR-SATKER-9 */
+export const USULAN_AKTIF = 'Pegawai ini sudah memiliki usulan aktif.';
+
 /** One upload slot per required document: `berkas[skp]` (FR-PU-3). */
 export const berkasUpload = new PdfUploadInterceptor(
   Object.keys(BERKAS_PERSYARATAN).map((key) => `berkas.${key}`),
@@ -158,7 +161,7 @@ export class UsulanFormService {
         // Checked again here: another request may have changed it since it was loaded
         const active = await this.policy.activeFor(pegawai.id, tx);
         if (usulan === null && active) {
-          throw new UnprocessableEntityException('Pegawai ini sudah memiliki usulan aktif.');
+          throw new UnprocessableEntityException(USULAN_AKTIF);
         }
         if (usulan && (active?.id !== usulan.id || !isEditable(active))) {
           throw notEditable(pegawai, submitter);

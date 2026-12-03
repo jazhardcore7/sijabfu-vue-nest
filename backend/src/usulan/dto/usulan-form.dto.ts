@@ -1,4 +1,4 @@
-import { IsIn, IsOptional, type ValidationArguments } from 'class-validator';
+import { IsIn, IsOptional, Matches, type ValidationArguments } from 'class-validator';
 import { JABATAN_FUNGSIONAL, JENIS_USULAN } from '../../common/domain';
 import { RequiredText } from '../../common/text.decorators';
 
@@ -29,4 +29,10 @@ export class UsulanFormDto {
 
   @RequiredChoice('Jenis Usulan', JENIS_USULAN)
   jenisUsulan!: string;
+}
+
+/** A new proposal by an Admin Satker (FR-SATKER-8). The form is multipart, so the id is text. */
+export class SatkerUsulanDto extends UsulanFormDto {
+  @Matches(/^\d{1,9}$/, { message: 'Pegawai wajib dipilih.' })
+  pegawaiId!: string;
 }

@@ -4,9 +4,9 @@ import { useListPath, usePageData } from '../api/usePageData';
 import AppAlert from '../components/AppAlert.vue';
 import AppIcon from '../components/AppIcon.vue';
 import EmptyState from '../components/EmptyState.vue';
+import ListFilterBar from '../components/ListFilterBar.vue';
 import PageState from '../components/PageState.vue';
 import PaginationNav from '../components/PaginationNav.vue';
-import StaffFilterBar from '../components/StaffFilterBar.vue';
 import StatusBadge from '../components/StatusBadge.vue';
 import { formatDateTime } from '../layouts/datetime';
 import { useFlashStore } from '../stores/flash';
@@ -36,7 +36,7 @@ const { data, error, load } = usePageData<VerifikasiListData>(useListPath('verif
           <span v-if="!error" class="group-count" role="status">{{ data.meta.total }} usulan</span>
         </div>
 
-        <StaffFilterBar
+        <ListFilterBar
           :filters="data.filters"
           prefix="vb"
           apply-label="Terapkan"

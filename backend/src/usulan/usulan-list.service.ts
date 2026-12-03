@@ -14,7 +14,7 @@ import { diajukanOleh } from './usulan-tracker.service';
 /** Query string of the staff lists. Unknown values are ignored, as in the Laravel app. */
 export type ListQuery = Record<string, unknown>;
 
-interface FilterOption {
+export interface FilterOption {
   value: string;
   label: string;
 }
@@ -45,8 +45,12 @@ export interface UsulanList {
   filters: Record<'status' | 'satker' | 'provinsi', FilterOption[]>;
 }
 
+export const STATUS_OPTIONS: FilterOption[] = Object.entries(STATUS_LABELS).map(
+  ([value, label]) => ({ value, label }),
+);
+
 const FILTERS: UsulanList['filters'] = {
-  status: Object.entries(STATUS_LABELS).map(([value, label]) => ({ value, label })),
+  status: STATUS_OPTIONS,
   satker: Object.entries(SATKER_LABELS).map(([value, label]) => ({ value, label })),
   provinsi: Object.entries(PROVINSI).map(([value, name]) => ({ value, label: `${value} ${name}` })),
 };
@@ -57,9 +61,11 @@ export class UsulanListService {
   constructor(private readonly prisma: PrismaService) {}
 
   async list(query: ListQuery): Promise<UsulanList> {
-    const where: Prisma.UsulanWhereInput = { ...satkerFilter(query), ...statusFilter(query) };
-    const q = typeof query.q === 'string' ? query.q.trim() : '';
-    if (q) where.OR = [{ nip: { contains: q } }, { namaLengkap: { contains: q } }];
+    const where: Prisma.UsulanWhereInput = {
+      ...satkerFilter(query),
+      ...statusFilter(query),
+      ...searchFilter(query),
+    };
 
     const meta = pageMeta(query.page, await this.prisma.usulan.count({ where }));
     const rows = await this.prisma.usulan.findMany({
@@ -128,8 +134,19 @@ export class UsulanListService {
   }
 }
 
-function statusFilter({ status }: ListQuery): Prisma.UsulanWhereInput {
+/** Unknown values give every submitted proposal. */
+export function statusFilter({ status }: ListQuery): Prisma.UsulanWhereInput {
   return { statusKey: isKey(STATUS_LABELS, status) ? status : { not: null } };
+}
+
+/** Part of the NIP or the name. */
+export function searchFilter(query: ListQuery): Prisma.UsulanWhereInput {
+  const q = searchText(query);
+  return q ? { OR: [{ nip: { contains: q } }, { namaLengkap: { contains: q } }] } : {};
+}
+
+export function searchText({ q }: ListQuery): string {
+  return typeof q === 'string' ? q.trim() : '';
 }
 
 /** The current satker of the proposed pegawai (FR-SATKER-18). */
@@ -142,6 +159,6 @@ function satkerFilter({ satker, provinsi }: ListQuery): Prisma.UsulanWhereInput 
   };
 }
 
-function isKey(labels: object, value: unknown): value is string {
+export function isKey(labels: object, value: unknown): value is string {
   return typeof value === 'string' && Object.hasOwn(labels, value);
 }

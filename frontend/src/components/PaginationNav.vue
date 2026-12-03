@@ -3,7 +3,7 @@ import { computed } from 'vue';
 import type { PageMeta } from '../api/staff';
 
 /** Previous and next page, in the address next to the filters. Nothing when there is one page. */
-const props = defineProps<{ meta: PageMeta }>();
+const props = withDefaults(defineProps<{ meta: PageMeta; noun?: string }>(), { noun: 'usulan' });
 
 const last = computed(() => Math.ceil(props.meta.total / props.meta.perPage));
 const from = computed(() => (props.meta.page - 1) * props.meta.perPage + 1);
@@ -14,7 +14,7 @@ const to = computed(() => Math.min(props.meta.page * props.meta.perPage, props.m
   <div v-if="last > 1" class="pagination-wrap">
     <nav class="pagination" aria-label="Halaman">
       <span class="pagination-info">
-        Menampilkan {{ from }}–{{ to }} dari {{ meta.total }} usulan
+        Menampilkan {{ from }}–{{ to }} dari {{ meta.total }} {{ noun }}
       </span>
       <RouterLink
         v-if="meta.page > 1"

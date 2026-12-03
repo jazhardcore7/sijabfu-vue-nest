@@ -1,5 +1,11 @@
 import { Injectable } from '@nestjs/common';
-import { isStaff, SATKER_LABELS, type StatusKey } from '../common/domain';
+import {
+  isStaff,
+  SATKER_LABELS,
+  type Role,
+  type SatkerTipe,
+  type StatusKey,
+} from '../common/domain';
 import type { Prisma, User, Usulan } from '../generated/prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 
@@ -26,6 +32,19 @@ export class UsulanPolicy {
     return user.satkerTipe !== null && Object.hasOwn(SATKER_LABELS, user.satkerTipe)
       ? PEGAWAI_DAERAH
       : SATKER_KOSONG;
+  }
+
+  /**
+   * The pegawai an Admin Satker may pick, create a proposal for and sync (FR-SATKER-8): active, Daerah,
+   * same province. No match for an Admin without a province.
+   */
+  inScopeOf(admin: User): Prisma.UserWhereInput {
+    return {
+      role: 'pegawai' satisfies Role,
+      isActive: true,
+      satkerTipe: { in: ['provinsi', 'kabkota'] satisfies SatkerTipe[] },
+      provinsiKode: { equals: admin.provinsiKode || null, not: null },
+    };
   }
 
   /** FR-PU-6: the pegawai's latest proposal, unless it is selesai. Drafts count. */

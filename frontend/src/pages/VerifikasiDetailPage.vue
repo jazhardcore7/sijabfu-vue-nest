@@ -11,14 +11,12 @@ import ModalDialog from '../components/ModalDialog.vue';
 import PageState from '../components/PageState.vue';
 import StatusBadge from '../components/StatusBadge.vue';
 import StatusTimeline from '../components/StatusTimeline.vue';
-import { useFlashStore } from '../stores/flash';
+import { useFlashStore, type Flash } from '../stores/flash';
 
 const path = useRoutePath((route) => `verifikasi/${String(route.params.id)}`);
 const { data, error, load } = usePageData<VerifikasiData>(path, { notFoundPage: true });
 
-const notice = ref<{ type: 'success' | 'error' | 'info'; message: string } | null>(
-  useFlashStore().take(),
-);
+const notice = ref<Flash | null>(useFlashStore().take());
 const errors = ref<Record<string, string[]>>({});
 const errorMessages = computed(() => [...new Set(Object.values(errors.value).flat())]);
 const busy = ref<'pemeriksaan' | 'keputusan' | null>(null);

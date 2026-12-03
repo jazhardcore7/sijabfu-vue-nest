@@ -5,6 +5,10 @@ import { SimpegModule } from '../simpeg/simpeg.module';
 import { MonitoringController } from './monitoring.controller';
 import { PelacakanController } from './pelacakan.controller';
 import { PengajuanController } from './pengajuan.controller';
+import { SatkerPegawaiController } from './satker-pegawai.controller';
+import { SatkerPelacakanController } from './satker-pelacakan.controller';
+import { SatkerUsulanController } from './satker-usulan.controller';
+import { SatkerService } from './satker.service';
 import { UsulanFormService } from './usulan-form.service';
 import { UsulanListService } from './usulan-list.service';
 import { UsulanStateMachine } from './usulan-state-machine';
@@ -19,8 +23,12 @@ import { VerifikasiController } from './verifikasi.controller';
     PelacakanController,
     VerifikasiController,
     MonitoringController,
+    SatkerPegawaiController,
+    SatkerUsulanController,
+    SatkerPelacakanController,
   ],
   providers: [
+    SatkerService,
     UsulanFormService,
     UsulanListService,
     UsulanPolicy,

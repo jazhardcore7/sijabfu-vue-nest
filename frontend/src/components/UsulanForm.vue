@@ -3,6 +3,7 @@ import { computed, nextTick, reactive, ref } from 'vue';
 import type { RouteLocationRaw } from 'vue-router';
 import { ApiError, apiPost } from '../api/http';
 import type { UsulanFormData, UsulanFormValues } from '../api/usulan';
+import type { Flash } from '../stores/flash';
 import AppAlert from './AppAlert.vue';
 import AppIcon from './AppIcon.vue';
 import FileActions from './FileActions.vue';
@@ -20,13 +21,23 @@ const props = defineProps<{
   /** Shown above a proposal that someone else submitted. */
   readonlyNotice?: string;
   previousSelesai?: boolean;
+  /** Pegawai of a new proposal by an Admin Satker: the first save creates it (FR-SATKER-8). */
+  createFor?: number;
+  /** Message from the previous page, until the next action. */
+  initialNotice?: Flash | null;
 }>();
-const emit = defineEmits<{ sent: [message: string] }>();
+const emit = defineEmits<{
+  sent: [message: string];
+  /** `createFor` is now a saved draft. `error` says why "Kirim" was refused after that. */
+  created: [id: number, notice: { type: 'success' | 'error'; message: string }];
+  /** The sync moved the pegawai out of the Admin's scope (FR-SATKER-10). */
+  outOfScope: [message: string];
+}>();
 
 type Action = 'simpan' | 'kirim' | 'kirim-ulang' | 'sinkron';
 
 const busy = ref<Action | null>(null);
-const notice = ref<{ type: 'success' | 'warning' | 'error'; message: string } | null>(null);
+const notice = ref<Flash | null>(props.initialNotice ?? null);
 const errors = ref<Record<string, string[]>>({});
 const alerts = ref<HTMLElement>();
 const formElement = ref<HTMLFormElement>();
@@ -106,18 +117,47 @@ async function refreshWhenRefused<T>(request: Promise<T>): Promise<T> {
   }
 }
 
-function store(aksi: 'simpan' | 'kirim'): Promise<{ message: string }> {
+interface Saved {
+  id: number;
+  message: string;
+}
+
+function formBody(aksi: 'simpan' | 'kirim'): FormData {
   const body = new FormData();
   body.set('aksi', aksi);
   for (const [key, value] of Object.entries(values)) body.set(key, value);
+  return body;
+}
+
+function store(aksi: 'simpan' | 'kirim'): Promise<Saved> {
+  const body = formBody(aksi);
+  if (props.createFor) body.set('pegawaiId', String(props.createFor));
   for (const [key, file] of files) body.set(`berkas[${key}]`, file);
-  return refreshWhenRefused(apiPost<{ message: string }>(props.urls.store, body));
+  return refreshWhenRefused(apiPost<Saved>(props.urls.store, body));
+}
+
+/**
+ * Saves first and sends after that: a refused "Kirim" leaves a draft, and only the save tells its id.
+ */
+async function create(aksi: 'simpan' | 'kirim') {
+  const { id, message } = await store('simpan');
+  if (aksi === 'simpan') {
+    emit('created', id, { type: 'success', message });
+    return;
+  }
+  try {
+    emit('sent', (await apiPost<Saved>(`${props.urls.store}/${id}`, formBody('kirim'))).message);
+  } catch (error) {
+    const reason = error instanceof Error ? error.message : String(error);
+    emit('created', id, { type: 'error', message: reason });
+  }
 }
 
 function submit(event: Event) {
   const button = (event as SubmitEvent).submitter as HTMLButtonElement | null;
   const aksi = button?.value === 'kirim' ? 'kirim' : 'simpan';
   return run(aksi, async () => {
+    if (props.createFor) return create(aksi);
     const { message } = await store(aksi);
     if (aksi === 'kirim') {
       emit('sent', message);
@@ -144,9 +184,16 @@ async function resubmit() {
 /** FR-PU-1: refreshes the identity and Satuan Kerja; other unsaved input stays. */
 function sync() {
   return run('sinkron', async () => {
-    const result = await apiPost<{ ok: boolean; message: string; unitKerja: string | null }>(
-      props.urls.sync,
-    );
+    const result = await apiPost<{
+      ok: boolean;
+      message: string;
+      unitKerja: string | null;
+      outOfScope?: boolean;
+    }>(props.urls.sync);
+    if (result.outOfScope) {
+      emit('outOfScope', result.message);
+      return;
+    }
     if (result.ok) {
       await props.reload();
       if (result.unitKerja) values.satuanKerja = result.unitKerja;

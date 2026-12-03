@@ -125,4 +125,83 @@ describe('PRD 10 full flow through the API', () => {
     // Eight files, the surat and the sertifikat: the replaced SKP is gone
     expect(storedFiles()).toHaveLength(10);
   });
+
+  it('FR-SATKER-8, FR-SATKER-11, FR-SATKER-12, FR-SATKER-14 the same path through an Admin Satker', async () => {
+    const admin = await createUser(app, ACTORS.admin_satker);
+    const adminAgent = await signedIn(app, admin);
+    const pegawai = await createUser(app, ACTORS.pegawai_daerah);
+    const agent = await signedIn(app, pegawai);
+    const timJf = await createUser(app, ACTORS.tim_jf);
+    const staff = await signedIn(app, timJf);
+    const filesBefore = storedFiles().length;
+
+    // 1. The Admin submits for the pegawai
+    const files: Record<string, TestFile> = {};
+    for (const key of Object.keys(BERKAS_PERSYARATAN)) files[`berkas[${key}]`] = {};
+    const fields = { ...DATA, aksi: 'kirim', pegawaiId: String(pegawai.id) };
+    await expectOk(postForm(adminAgent, '/api/satker/usulan', fields, files));
+    const { id } = await prisma.usulan.findFirstOrThrow({ where: { userId: pegawai.id } });
+    const tracked = async () =>
+      (await adminAgent.get(`/api/satker/pelacakan/${id}`).expect(200)).body as object;
+    expect(await tracked()).toMatchObject({ usulan: { statusKey: 'verifikasi' } });
+
+    // 2. Tim JF flags a file and decides TMS
+    const skp = await prisma.usulanBerkas.findFirstOrThrow({
+      where: { usulanId: id, jenisPersyaratan: 'skp' },
+    });
+    const mark = { id: skp.id, hasil: 'perlu_perbaikan', catatan: 'SKP buram' };
+    await expectOk(put(staff, `/api/verifikasi/${id}/pemeriksaan`, { pemeriksaan: [mark] }));
+    await expectOk(post(staff, `/api/verifikasi/${id}/keputusan`, { hasil: 'tms' }));
+    expect(await tracked()).toMatchObject({
+      usulan: { statusKey: 'perbaikan', hasilVerifikasi: 'tms' },
+      flaggedBerkas: [{ catatan: 'SKP buram' }],
+    });
+
+    // 3. The pegawai may not fix it; the Admin replaces the file and resubmits
+    expect((await postForm(agent, '/api/pengajuan', DATA)).status).toBe(403);
+    expect((await post(agent, '/api/pengajuan/kirim-ulang')).status).toBe(403);
+    const newSkp = { 'berkas[skp]': { name: 'skp-baru.pdf' } };
+    await expectOk(postForm(adminAgent, `/api/satker/usulan/${id}`, DATA, newSkp));
+    await expectOk(post(adminAgent, `/api/satker/usulan/${id}/kirim-ulang`));
+    expect(await tracked()).toMatchObject({ usulan: { statusKey: 'verifikasi' } });
+
+    // 4. Tim JF decides MS
+    await expectOk(post(staff, `/api/verifikasi/${id}/keputusan`, { hasil: 'ms' }));
+    for (const as of [adminAgent, agent]) await as.get(`/api/files/surat/${id}`).expect(403);
+
+    // 5. The surat is uploaded; the Admin and the pegawai download it
+    const surat = { surat: { content: '%PDF-1.4 surat' } };
+    await expectOk(postForm(staff, `/api/monitoring/${id}/tetapkan`, {}, surat));
+    for (const as of [adminAgent, agent]) {
+      const file = await as.get(`/api/files/surat/${id}?mode=download`).expect(200);
+      expect(String(file.body)).toBe('%PDF-1.4 surat');
+      expect(file.headers['content-disposition']).toContain(`surat-usulan-${pegawai.nip}.pdf`);
+      await as.get(`/api/files/sertifikat/${id}`).expect(403);
+    }
+
+    // 6. The sertifikat is uploaded; both download it
+    const sertifikat = { sertifikat: { content: '%PDF-1.4 sertifikat' } };
+    await expectOk(postForm(staff, `/api/monitoring/${id}/selesaikan`, {}, sertifikat));
+    expect(await tracked()).toMatchObject({ progress: 100, sertifikat: { uploaded: true } });
+    for (const as of [adminAgent, agent]) {
+      const file = await as.get(`/api/files/sertifikat/${id}?mode=download`).expect(200);
+      expect(String(file.body)).toBe('%PDF-1.4 sertifikat');
+    }
+    const own = await agent.get('/api/pelacakan').expect(200);
+    expect(own.body).toMatchObject({ detail: { progress: 100 }, canFix: false });
+
+    const logs = await prisma.usulanStatusLog.findMany({
+      where: { usulanId: id },
+      orderBy: { id: 'asc' },
+    });
+    expect(logs.map((log) => [log.fromStatus, log.toStatus, log.actorId])).toEqual([
+      [null, 'verifikasi', admin.id],
+      ['verifikasi', 'perbaikan', timJf.id],
+      ['perbaikan', 'verifikasi', admin.id],
+      ['verifikasi', 'disetujui', timJf.id],
+      ['disetujui', 'ditetapkan', timJf.id],
+      ['ditetapkan', 'selesai', timJf.id],
+    ]);
+    expect(storedFiles()).toHaveLength(filesBefore + 10);
+  });
 });

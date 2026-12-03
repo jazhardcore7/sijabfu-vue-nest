@@ -14,7 +14,18 @@ export interface SimpegSyncResult {
   user: User;
 }
 
-const TETAP_DAPAT_DIPAKAI = 'Data dari akun Anda tetap dapat dipakai.';
+export interface SimpegSyncTexts {
+  failed: string;
+  notFound: string;
+  /** Ends every warning. */
+  fallback: string;
+}
+
+const OWN_ACCOUNT: SimpegSyncTexts = {
+  failed: 'Sinkron SIMPEG/SIASN gagal.',
+  notFound: 'Data NIP Anda tidak ditemukan di SIMPEG/SIASN.',
+  fallback: 'Data dari akun Anda tetap dapat dipakai.',
+};
 
 @Injectable()
 export class SimpegService {
@@ -29,19 +40,17 @@ export class SimpegService {
   }
 
   /** FR-PU-1: updates name, jabatan, unit kerja and satker. NIP and role never change. */
-  async syncUser(user: User): Promise<SimpegSyncResult> {
+  async syncUser(user: User, texts = OWN_ACCOUNT): Promise<SimpegSyncResult> {
     let person: SimpegPerson | null;
     try {
       person = await this.directory().findByNip(user.nip);
     } catch (error) {
       this.logger.warn(`SIMPEG sync failed: ${String(error)}`);
-      const reason =
-        error instanceof SsoDriverError ? error.message : 'Sinkron SIMPEG/SIASN gagal.';
-      return { ok: false, message: `${reason} ${TETAP_DAPAT_DIPAKAI}`, user };
+      const reason = error instanceof SsoDriverError ? error.message : texts.failed;
+      return { ok: false, message: `${reason} ${texts.fallback}`, user };
     }
     if (!person) {
-      const reason = 'Data NIP Anda tidak ditemukan di SIMPEG/SIASN.';
-      return { ok: false, message: `${reason} ${TETAP_DAPAT_DIPAKAI}`, user };
+      return { ok: false, message: `${texts.notFound} ${texts.fallback}`, user };
     }
 
     const updated = await this.prisma.user.update({

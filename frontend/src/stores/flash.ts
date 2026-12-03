@@ -1,8 +1,8 @@
 import { defineStore } from 'pinia';
 import { ref } from 'vue';
 
-interface Flash {
-  type: 'success' | 'error' | 'info';
+export interface Flash {
+  type: 'success' | 'warning' | 'error' | 'info';
   message: string;
 }
 
