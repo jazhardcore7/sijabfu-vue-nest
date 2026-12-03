@@ -83,7 +83,33 @@ const MATRIX: [string, Role[]][] = [
   ['/api/test/super-admin', ['super_admin']],
 ];
 /** Other routes of PRD 3.2, with the answer for an allowed role: no such record, or an empty form. */
-const OTHER_ROUTES: ['get' | 'post' | 'put' | 'patch' | 'delete', string, Role[], number][] = [
+const OTHER_ROUTES: [
+  'get' | 'post' | 'put' | 'patch' | 'delete',
+  string,
+  (Role | Actor)[],
+  number,
+][] = [
+  // FR-SATKER-6, FR-SATKER-7: only Pegawai Pusat
+  ['get', '/api/pengajuan', ['pegawai_pusat'], 200],
+  ['post', '/api/pengajuan', ['pegawai_pusat'], 422],
+  ['post', '/api/pengajuan/kirim-ulang', ['pegawai_pusat'], 422],
+  ['post', '/api/pengajuan/sinkron', ['pegawai_pusat'], 200],
+  ['get', '/api/satker/pegawai/99999', ['admin_satker'], 404],
+  ['post', '/api/satker/pegawai/99999/sinkron', ['admin_satker'], 404],
+  ['post', '/api/satker/usulan', ['admin_satker'], 422],
+  ['get', '/api/satker/usulan/99999', ['admin_satker'], 404],
+  ['post', '/api/satker/usulan/99999', ['admin_satker'], 404],
+  ['post', '/api/satker/usulan/99999/kirim-ulang', ['admin_satker'], 404],
+  ['get', '/api/satker/pelacakan/99999', ['admin_satker'], 404],
+  ['get', '/api/verifikasi/99999', STAFF, 404],
+  ['put', '/api/verifikasi/99999/pemeriksaan', STAFF, 422],
+  ['post', '/api/verifikasi/99999/keputusan', STAFF, 422],
+  ['post', '/api/monitoring/99999/tetapkan', STAFF, 404],
+  ['post', '/api/monitoring/99999/selesaikan', STAFF, 404],
+  // Super Admin only, refused with the text of the state machine: monitoring.spec.ts
+  ['post', '/api/monitoring/99999/rollback', STAFF, 404],
+  // Who may open a file that exists depends on the proposal: files.spec.ts
+  ['get', '/api/files/berkas/99999', ALL, 404],
   ['get', '/api/regulasi/99999/file', ALL, 404],
   ['post', '/api/admin/regulasi', STAFF, 422],
   ['put', '/api/admin/regulasi/99999', STAFF, 422],
@@ -129,9 +155,33 @@ describe('FR-RBAC-1 role guards', () => {
 
     for (const [method, url, roles, allowed] of OTHER_ROUTES) {
       const { status } = await agent[method](url).set('X-CSRF-Token', token);
-      const expected = roles.includes(ACTORS[actor].role) ? allowed : 403;
+      const expected = [actor, ACTORS[actor].role].some((key) => roles.includes(key))
+        ? allowed
+        : 403;
       expect([method, url, status]).toEqual([method, url, expected]);
     }
+  });
+
+  it('FR-SATKER-19 covers every API route', () => {
+    const { router } = app.getHttpAdapter().getInstance() as {
+      router: { stack: { route?: { path: string; methods: Record<string, boolean> } }[] };
+    };
+    const tested = [
+      ...MATRIX.map(([url]) => ['get', url] as const),
+      ...OTHER_ROUTES.map(([method, url]) => [method, url] as const),
+    ];
+    const missing = router.stack
+      .flatMap(({ route }) =>
+        route ? Object.keys(route.methods).map((method) => [method, route.path] as const) : [],
+      )
+      // auth.spec.ts; the test-only routes are not part of the app
+      .filter(([, path]) => !/^\/api\/(auth|test)\//.test(path))
+      .filter(([method, path]) => {
+        const pattern = new RegExp(`^${path.replace(/:\w+/g, '[^/]+')}$`);
+        return !tested.some(([verb, url]) => verb === method && pattern.test(url));
+      });
+    expect(router.stack.length).toBeGreaterThan(40);
+    expect(missing).toEqual([]);
   });
 
   it('answers 401 to guests on every route, and lets them use the login routes', async () => {

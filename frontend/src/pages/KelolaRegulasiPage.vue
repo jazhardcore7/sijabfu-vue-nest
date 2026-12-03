@@ -229,7 +229,7 @@ async function remove() {
 
     <ModalDialog
       v-model:open="dialog.remove"
-      :title="`Hapus peraturan ${selected?.nomor}?`"
+      :title="`Hapus peraturan ${selected?.nomor ?? ''}?`"
       @cancel="keepWhileBusy"
     >
       {{ selected?.judul }}
