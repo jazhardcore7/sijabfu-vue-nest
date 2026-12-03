@@ -2,7 +2,7 @@
 
 Local prototype of the BPS RI portal for Jabatan Fungsional competency-exam proposals. The specification is [docs/PRD.md](docs/PRD.md).
 
-**Status:** Phase 1 (foundation). Login, roles, menus, layout and theme work. The menu pages say "Halaman ini belum tersedia." until their phase is built.
+**Status:** Phase 2 (lifecycle). Login, roles, menus, layout and theme work. The proposal state machine exists in the backend (`backend/src/usulan/usulan-state-machine.ts`) but has no API or page yet, and status changes send no notifications until Phase 8. The menu pages say "Halaman ini belum tersedia." until their phase is built.
 
 ## Requirements
 

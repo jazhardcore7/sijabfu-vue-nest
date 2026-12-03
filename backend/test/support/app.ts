@@ -5,9 +5,12 @@ import request from 'supertest';
 import type { App } from 'supertest/types';
 import { AppModule } from '../../src/app.module';
 import { setupApp } from '../../src/app.setup';
-import type { Role } from '../../src/common/domain';
-import type { User } from '../../src/generated/prisma/client';
-import type { UserUncheckedCreateInput } from '../../src/generated/prisma/models';
+import { BERKAS_PERSYARATAN, type Role, type StatusKey } from '../../src/common/domain';
+import type { User, Usulan } from '../../src/generated/prisma/client';
+import type {
+  UserUncheckedCreateInput,
+  UsulanUncheckedCreateInput,
+} from '../../src/generated/prisma/models';
 import { PrismaService } from '../../src/prisma/prisma.service';
 
 export type TestApp = INestApplication<App>;
@@ -61,6 +64,40 @@ export async function createUser(
       email: `uji${sequence}@example.test`,
       satkerTipe: 'pusat',
       passwordHash: await (passwordHash ??= hash(TEST_PASSWORD)),
+      ...data,
+    },
+  });
+}
+
+/** A proposal put directly at a status, submitted by its pegawai, with rows for all eight files. */
+export async function createUsulan(
+  app: TestApp,
+  pegawai: User,
+  statusKey: StatusKey | null,
+  data: Partial<UsulanUncheckedCreateInput> = {},
+): Promise<Usulan> {
+  return app.get(PrismaService).usulan.create({
+    data: {
+      userId: pegawai.id,
+      submittedById: pegawai.id,
+      namaLengkap: pegawai.name,
+      nip: pegawai.nip,
+      email: pegawai.email,
+      jabatanFungsional: 'Statistisi',
+      jenisUsulan: 'Inpassing',
+      nomorSurat: '001/TEST',
+      halSurat: 'Uji',
+      satuanKerja: 'BPS RI',
+      statusKey,
+      berkas: {
+        create: Object.keys(BERKAS_PERSYARATAN).map((key) => ({
+          jenisPersyaratan: key,
+          filePath: `usulan/uji/${key}.pdf`,
+          originalName: `${key}.pdf`,
+          mime: 'application/pdf',
+          size: 14,
+        })),
+      },
       ...data,
     },
   });

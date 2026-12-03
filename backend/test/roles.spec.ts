@@ -1,11 +1,11 @@
 import { Controller, Get } from '@nestjs/common';
 import { Roles } from '../src/common/decorators';
-import type { Role } from '../src/common/domain';
-import { PrismaService } from '../src/prisma/prisma.service';
+import type { Role, StatusKey } from '../src/common/domain';
 import {
   ACTORS,
   createTestApp,
   createUser,
+  createUsulan,
   newAgent,
   signedIn,
   type Actor,
@@ -107,25 +107,14 @@ describe('FR-RBAC-1 role guards', () => {
   });
 
   describe('canSubmitUsulan (menu Pengajuan Usulan)', () => {
-    const canSubmit = async (actor: Actor, usulan?: { statusKey: string | null; own: boolean }) => {
+    const canSubmit = async (
+      actor: Actor,
+      usulan?: { statusKey: StatusKey | null; own: boolean },
+    ) => {
       const user = await createUser(app, ACTORS[actor]);
       if (usulan) {
         const submitter = usulan.own ? user : await createUser(app, ACTORS.admin_satker);
-        await app.get(PrismaService).usulan.create({
-          data: {
-            userId: user.id,
-            submittedById: submitter.id,
-            namaLengkap: user.name,
-            nip: user.nip,
-            email: user.email,
-            jabatanFungsional: 'Statistisi',
-            jenisUsulan: 'Inpassing',
-            nomorSurat: '1',
-            halSurat: 'Uji',
-            satuanKerja: 'Uji',
-            statusKey: usulan.statusKey,
-          },
-        });
+        await createUsulan(app, user, usulan.statusKey, { submittedById: submitter.id });
       }
       const agent = await signedIn(app, user);
       const response = await agent.get('/api/auth/me').expect(200);
