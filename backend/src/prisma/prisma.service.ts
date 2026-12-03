@@ -1,12 +1,11 @@
 import { Injectable, OnModuleDestroy } from '@nestjs/common';
-import { PrismaBetterSqlite3 } from '@prisma/adapter-better-sqlite3';
-import { databaseUrl } from '../config/env';
 import { PrismaClient } from '../generated/prisma/client';
+import { sqliteAdapter } from './sqlite-adapter';
 
 @Injectable()
 export class PrismaService extends PrismaClient implements OnModuleDestroy {
   constructor() {
-    super({ adapter: new PrismaBetterSqlite3({ url: databaseUrl() }) });
+    super({ adapter: sqliteAdapter() });
   }
 
   async onModuleDestroy(): Promise<void> {

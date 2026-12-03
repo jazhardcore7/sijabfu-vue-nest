@@ -50,6 +50,8 @@ npm install --maxsockets=1 --prefer-offline
 
 Backend tests use their own temporary SQLite files and upload folders, never `backend/dev.db`. After a change to `schema.prisma`, run `npx prisma migrate dev` and then `npx prisma generate` in `backend`; Prisma 7 no longer generates the client by itself.
 
+SQLite runs on one connection, so other queries wait while a `$transaction` is open ([sqlite-adapter.ts](backend/src/prisma/sqlite-adapter.ts)). Inside a transaction use only `tx`; a query on the client itself waits until the transaction times out.
+
 ## Versions
 
 Direct dependencies are pinned to exact versions, all stable releases that support Node 22.14.0.
