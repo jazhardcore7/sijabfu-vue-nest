@@ -47,7 +47,7 @@ async function open(
   const requests = () =>
     fetchMock.mock.calls
       .map(([url, init]) => ({ method: init?.method ?? 'GET', url, body: init?.body }))
-      .filter(({ url }) => !url.startsWith('/api/auth/') && url !== '/api/chat/unread-count');
+      .filter(({ url }) => !/^\/api\/(auth\/|chat\/unread-count$|notifications$)/.test(url));
   const changes = () => requests().filter(({ method }) => method !== 'GET');
   return { ...(await openApp(path)), requests, changes };
 }

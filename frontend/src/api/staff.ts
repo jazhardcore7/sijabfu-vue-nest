@@ -21,6 +21,7 @@ export interface UsulanListItem {
   catatan: string | null;
   namaLengkap: string;
   nip: string;
+  email: string;
   satuanKerja: string;
   jabatanFungsional: string;
   jenisUsulan: string;

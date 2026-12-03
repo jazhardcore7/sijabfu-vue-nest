@@ -44,7 +44,7 @@ async function open(path: string, user: AuthUser, handlers: Handlers) {
     fetchMock.mock.calls
       .filter(([url, init]) => (init?.method ?? 'GET') === method && !url.includes('/auth/'))
       .map(([url]) => url)
-      .filter((url) => !url.endsWith('unread-count'));
+      .filter((url) => !/(unread-count|notifications)$/.test(url));
   const bodies = () =>
     fetchMock.mock.calls
       .filter(([, init]) => init?.method === 'POST')

@@ -27,6 +27,7 @@ export interface UsulanListItem {
   catatan: string | null;
   namaLengkap: string;
   nip: string;
+  email: string;
   satuanKerja: string;
   jabatanFungsional: string;
   jenisUsulan: string;
@@ -84,6 +85,7 @@ export class UsulanListService {
         catatan: row.catatan,
         namaLengkap: row.namaLengkap,
         nip: row.nip,
+        email: row.email,
         satuanKerja: row.satuanKerja,
         jabatanFungsional: row.jabatanFungsional,
         jenisUsulan: row.jenisUsulan,

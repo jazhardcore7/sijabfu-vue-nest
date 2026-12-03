@@ -1,8 +1,16 @@
 import { Module } from '@nestjs/common';
-import { NoopUsulanNotifier, UsulanNotifier } from './usulan-notifier';
+import { NotificationDispatcher } from './notification-dispatcher';
+import { NotificationsController } from './notifications.controller';
+import { NotificationsService } from './notifications.service';
+import { UsulanNotifier } from './usulan-notifier';
 
 @Module({
-  providers: [{ provide: UsulanNotifier, useClass: NoopUsulanNotifier }],
-  exports: [UsulanNotifier],
+  controllers: [NotificationsController],
+  providers: [
+    NotificationsService,
+    NotificationDispatcher,
+    { provide: UsulanNotifier, useExisting: NotificationDispatcher },
+  ],
+  exports: [NotificationDispatcher, NotificationsService, UsulanNotifier],
 })
 export class NotificationsModule {}

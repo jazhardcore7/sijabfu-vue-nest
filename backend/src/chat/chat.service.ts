@@ -1,6 +1,8 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { isStaff, ROLE_LABELS, type Role } from '../common/domain';
+import { limitText } from '../common/limit-text';
 import type { ChatMessage, ChatThread, User } from '../generated/prisma/client';
+import { NotificationDispatcher } from '../notifications/notification-dispatcher';
 import { PrismaService } from '../prisma/prisma.service';
 
 export interface MessageView {
@@ -34,7 +36,12 @@ const SNIPPET_LENGTH = 80;
  */
 @Injectable()
 export class ChatService {
-  constructor(private readonly prisma: PrismaService) {}
+  private readonly logger = new Logger(ChatService.name);
+
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly notifications: NotificationDispatcher,
+  ) {}
 
   ownThread(user: User): Promise<ChatThread | null> {
     return this.prisma.chatThread.findUnique({ where: { ownerId: user.id } });
@@ -94,6 +101,15 @@ export class ChatService {
       });
       return created;
     });
+    try {
+      await this.notifications.chatMessage(message, sender);
+    } catch (error) {
+      // The message is saved: an error here would make the sender send it again
+      this.logger.error(
+        `Notification for chat message ${message.id} failed`,
+        error instanceof Error ? error.stack : error,
+      );
+    }
     return toView({ ...message, sender }, sender);
   }
 
@@ -111,7 +127,7 @@ export class ChatService {
       nip: owner.nip,
       role: owner.role as Role,
       roleLabel: ROLE_LABELS[owner.role as Role],
-      snippet: snippet(messages[0]?.body ?? ''),
+      snippet: limitText(messages[0]?.body ?? '', SNIPPET_LENGTH),
       lastMessageAt,
       unread: unread.get(id) ?? 0,
     }));
@@ -156,11 +172,4 @@ function toView(message: ChatMessage & { sender: User }, viewer: User): MessageV
     senderRole: ROLE_LABELS[message.sender.role as Role],
     createdAt: message.createdAt,
   };
-}
-
-function snippet(body: string): string {
-  const characters = [...body];
-  return characters.length > SNIPPET_LENGTH
-    ? `${characters.slice(0, SNIPPET_LENGTH).join('').trimEnd()}...`
-    : body;
 }

@@ -7,6 +7,7 @@ import ThemeToggle from '../components/ThemeToggle.vue';
 import { useAuthStore } from '../stores/auth';
 import { useChatStore } from '../stores/chat';
 import { useFlashStore } from '../stores/flash';
+import { useNotificationsStore } from '../stores/notifications';
 import HeaderClock from './HeaderClock.vue';
 import { menuFor } from './menus';
 import NotificationBell from './NotificationBell.vue';
@@ -14,6 +15,7 @@ import NotificationBell from './NotificationBell.vue';
 const auth = useAuthStore();
 const chat = useChatStore();
 const flash = useFlashStore();
+const notifications = useNotificationsStore();
 const route = useRoute();
 const router = useRouter();
 
@@ -72,10 +74,20 @@ watch(
 function refreshUnread() {
   if (items.value.some((item) => CHAT_ROUTES.includes(item.route))) void chat.refresh();
 }
-// Not the count of the previous user
+// Not those of the previous user
 chat.set(0);
-refreshUnread();
-watch(() => route.path, refreshUnread);
+notifications.clear();
+watch(
+  () => route.path,
+  () => {
+    refreshUnread();
+    void notifications.refresh();
+  },
+  { immediate: true },
+);
+
+/** These dashboards have sections over the full width. */
+const flush = computed(() => route.name === 'dashboard' && auth.user?.role !== 'admin_satker');
 
 async function logout() {
   if (loggingOut.value) return;
@@ -196,7 +208,9 @@ async function logout() {
         </div>
       </header>
 
-      <main id="main" class="page-content"><RouterView /></main>
+      <main id="main" class="page-content" :class="{ 'page-content--flush': flush }">
+        <RouterView />
+      </main>
     </div>
   </div>
 </template>

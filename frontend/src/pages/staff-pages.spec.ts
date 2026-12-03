@@ -34,6 +34,7 @@ const listItem = (data: Partial<UsulanListItem> = {}): UsulanListItem => ({
   catatan: null,
   namaLengkap: 'Budi',
   nip: '123',
+  email: 'budi@example.test',
   satuanKerja: 'BPS RI',
   jabatanFungsional: 'Statistisi',
   jenisUsulan: 'Inpassing',
@@ -57,7 +58,7 @@ async function open(
   const requests = () =>
     fetchMock.mock.calls
       .map(([url, init]) => ({ method: init?.method ?? 'GET', url, body: init?.body }))
-      .filter(({ url }) => !url.startsWith('/api/auth/') && url !== '/api/chat/unread-count');
+      .filter(({ url }) => !/^\/api\/(auth\/|chat\/unread-count$|notifications$)/.test(url));
   const json = () =>
     requests()
       .filter(({ method }) => method !== 'GET')

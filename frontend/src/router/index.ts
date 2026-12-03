@@ -2,7 +2,9 @@ import type { Component } from 'vue';
 import { createRouter, type Router, type RouteRecordRaw, type RouterHistory } from 'vue-router';
 import { setUnauthorizedHandler } from '../api/http';
 import AppLayout from '../layouts/AppLayout.vue';
+import AlurLayananPage from '../pages/AlurLayananPage.vue';
 import ChatPage from '../pages/ChatPage.vue';
+import DashboardPage from '../pages/DashboardPage.vue';
 import ErrorPage from '../pages/ErrorPage.vue';
 import KelolaRegulasiPage from '../pages/KelolaRegulasiPage.vue';
 import LoginPage from '../pages/LoginPage.vue';
@@ -77,8 +79,8 @@ export const routes: RouteRecordRaw[] = [
     component: AppLayout,
     children: [
       { path: '', redirect: '/dashboard' },
-      page('dashboard', 'dashboard', 'Dashboard'),
-      page('alur-layanan', 'alur-layanan', 'Alur Layanan'),
+      page('dashboard', 'dashboard', 'Dashboard', undefined, undefined, DashboardPage),
+      page('alur-layanan', 'alur-layanan', 'Alur Layanan', undefined, undefined, AlurLayananPage),
       page('pengajuan', 'pengajuan', 'Pengajuan Usulan', ['pegawai'], undefined, PengajuanPage),
       page(
         'pelacakan-status',
@@ -198,9 +200,15 @@ export function createAppRouter(history: RouterHistory): Router {
   const router = createRouter({
     history,
     routes,
-    scrollBehavior: (to, from, saved) =>
+    scrollBehavior: (to, from, saved) => {
       // Regulasi searches while typing: the search box must not move
-      to.name === 'regulasi' && from.name === 'regulasi' ? false : (saved ?? { top: 0 }),
+      if (to.name === 'regulasi' && from.name === 'regulasi') return false;
+      // The staff dashboard pages a table far below the top; 80 px is the sticky navbar
+      if (to.name === 'dashboard' && from.name === 'dashboard') {
+        return { el: '#daftar-usulan', top: 80 };
+      }
+      return saved ?? { top: 0 };
+    },
   });
 
   router.beforeEach(async (to) => {

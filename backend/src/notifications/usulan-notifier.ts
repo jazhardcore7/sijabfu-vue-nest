@@ -1,4 +1,3 @@
-import { Injectable } from '@nestjs/common';
 import type { Usulan } from '../generated/prisma/client';
 
 export type UsulanEvent = 'submit' | 'resubmit' | 'decide' | 'issueSurat' | 'complete' | 'rollback';
@@ -11,10 +10,4 @@ export abstract class UsulanNotifier {
     usulan: Usulan,
     catatan: string | null,
   ): Promise<void>;
-}
-
-/** Sends nothing. Recipients and texts (FR-NOT-1, FR-SATKER-16) are built in Phase 8. */
-@Injectable()
-export class NoopUsulanNotifier extends UsulanNotifier {
-  async usulanTransition(): Promise<void> {}
 }

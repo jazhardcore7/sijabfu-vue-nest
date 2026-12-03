@@ -35,6 +35,6 @@ import { VerifikasiController } from './verifikasi.controller';
     UsulanStateMachine,
     UsulanTrackerService,
   ],
-  exports: [UsulanPolicy, UsulanStateMachine],
+  exports: [UsulanListService, UsulanPolicy, UsulanStateMachine],
 })
 export class UsulanModule {}

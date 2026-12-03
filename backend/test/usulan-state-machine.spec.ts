@@ -1,6 +1,7 @@
 import type { StatusKey } from '../src/common/domain';
 import type { User, Usulan } from '../src/generated/prisma/client';
-import { NoopUsulanNotifier, UsulanNotifier } from '../src/notifications/usulan-notifier';
+import { NotificationDispatcher } from '../src/notifications/notification-dispatcher';
+import { UsulanNotifier } from '../src/notifications/usulan-notifier';
 import { PrismaService } from '../src/prisma/prisma.service';
 import { UsulanStateMachine } from '../src/usulan/usulan-state-machine';
 import {
@@ -585,8 +586,8 @@ describe('UsulanStateMachine (PRD 4)', () => {
       expect(await fresh(usulan)).toEqual(result);
     });
 
-    it('is bound to the one that sends nothing until Phase 8', () => {
-      expect(app.get(UsulanNotifier)).toBeInstanceOf(NoopUsulanNotifier);
+    it('FR-NOT-1 is bound to the one that saves notifications', () => {
+      expect(app.get(UsulanNotifier)).toBeInstanceOf(NotificationDispatcher);
     });
   });
 });
