@@ -8,9 +8,16 @@ export interface LaporanAngkaKredit {
   angkaKredit: number;
   buktiName: string;
   catatan: string | null;
-  status: string;
+  status: LaporanStatus;
+  statusLabel: string;
   submittedAt: string;
+  /** Note of Tim Pembinaan JF; there when the status is perbaikan. */
+  reviewCatatan: string | null;
+  reviewedAt: string | null;
 }
+
+/** terkirim waits for the review of Tim Pembinaan JF. */
+export type LaporanStatus = 'terkirim' | 'diterima' | 'perbaikan';
 
 /** GET angka-kredit: data of the signed-in pegawai only. */
 export interface AngkaKreditData {
@@ -33,6 +40,11 @@ const nilaiFormat = new Intl.NumberFormat('id-ID', { maximumFractionDigits: 3 })
 /** "62,5" */
 export function formatAngkaKredit(nilai: number): string {
   return nilaiFormat.format(nilai);
+}
+
+/** Address of a report to send again after Perlu Perbaikan. */
+export function kirimUlangUrl(tahun: number): string {
+  return `angka-kredit/laporan/${tahun}/kirim-ulang`;
 }
 
 /** Address of the proof of a report; `preview` opens it in the browser. */

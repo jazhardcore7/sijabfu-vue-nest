@@ -6,6 +6,7 @@ import {
   type PegawaiDashboard,
   type SatkerDashboard,
   type StaffDashboard,
+  type TimJfDashboard,
 } from '../src/dashboard/dashboard.service';
 import type { User } from '../src/generated/prisma/client';
 import { PrismaService } from '../src/prisma/prisma.service';
@@ -258,17 +259,18 @@ describe('Dashboard', () => {
         });
       }
       await createUsulan(app, await createUser(app), null);
-      const timJf = await createUser(app, ACTORS.tim_jf);
+      // Tim JF has its own dashboard since stage 2A
+      const superAdmin = await createUser(app, ACTORS.super_admin);
 
-      const first = await open<StaffDashboard>(timJf);
+      const first = await open<StaffDashboard>(superAdmin);
       expect(first.type).toBe('staf');
       expect(first.usulan.meta).toEqual({ page: 1, perPage: 15, total: 16 });
       expect(first.usulan.data).toHaveLength(15);
       expect(first.usulan.data[0].diajukanOleh).toBe('Admin Jabar (Admin Satuan Kerja Provinsi)');
       expect(first.usulan.data[1].diajukanOleh).toBe('Mandiri');
-      const second = await open<StaffDashboard>(timJf, '?page=2&status=selesai');
+      const second = await open<StaffDashboard>(superAdmin, '?page=2&status=selesai');
       expect(second.usulan.data).toHaveLength(1);
-      expect(first.superAdmin).toBeNull();
+      expect(first.superAdmin).not.toBeNull();
     });
 
     it('FR-DASH-5 gives a Super Admin the last SSO sync and the users per role', async () => {
@@ -298,6 +300,187 @@ describe('Dashboard', () => {
         failedCount: 0,
         error: 'Timeout NIP 123',
       });
+    });
+  });
+
+  describe('Tim JF', () => {
+    const pegawai = (data: Partial<User>) => createUser(app, { role: 'pegawai', ...data });
+    const JABAR = {
+      satkerTipe: 'provinsi',
+      satkerKode: '3200',
+      provinsiKode: '32',
+      unitKerja: 'BPS Provinsi Jawa Barat',
+    };
+    const BANDUNG = {
+      satkerTipe: 'kabkota',
+      satkerKode: '3273',
+      provinsiKode: '32',
+      unitKerja: 'BPS Kota Bandung',
+    };
+
+    it('counts every card from the data, and every card but Pengguna follows the JF filter', async () => {
+      const pusat = await pegawai({ satkerTipe: 'pusat', satkerKode: '0000' });
+      const jabar = await pegawai(JABAR);
+      const bandung = await pegawai(BANDUNG);
+      const make = (user: User, statusKey: StatusKey | null, jf: string, date: string | null) =>
+        createUsulan(app, user, statusKey, {
+          jabatanFungsional: jf,
+          submittedAt: date && new Date(date),
+        });
+      await make(pusat, 'selesai', 'Statistisi', '2026-02-10T00:00:00Z');
+      await make(pusat, 'selesai', 'Statistisi', '2026-06-10T00:00:00Z');
+      await make(pusat, 'verifikasi', 'Statistisi', '2026-11-10T00:00:00Z');
+      await make(jabar, 'selesai', 'Statistisi', '2026-06-20T00:00:00Z');
+      await make(jabar, 'perbaikan', 'Statistisi', '2026-11-20T00:00:00Z');
+      await make(bandung, 'disetujui', 'Pranata Komputer', '2026-06-01T00:00:00Z');
+      await make(bandung, 'ditetapkan', 'Pranata Komputer', '2026-09-01T00:00:00Z');
+      await make(bandung, 'selesai', 'Pranata Komputer', '2025-01-01T00:00:00Z');
+      await make(jabar, null, 'Statistisi', null);
+
+      const service = app.get(DashboardService);
+      const now = new Date('2026-12-08T03:00:00Z');
+      const all = await service.timJf({}, now);
+      expect(all.type).toBe('tim_jf');
+      expect(all.jf).toBeNull();
+      expect(all.ringkasan).toMatchObject({ total: 8, selesai: 4, persenSelesai: 50 });
+      expect(values(all.ringkasan.perStatus)).toEqual({
+        Verifikasi: 1,
+        Perbaikan: 1,
+        'Disetujui (MS)': 1,
+        Ditetapkan: 1,
+        Selesai: 4,
+      });
+      expect(all.tracking).toEqual([
+        { satker: 'BPS Kota Bandung', selesai: 1, total: 3, persen: 33 },
+        { satker: 'BPS RI Pusat', selesai: 2, total: 3, persen: 67 },
+        { satker: 'BPS Provinsi Jawa Barat', selesai: 1, total: 2, persen: 50 },
+      ]);
+      expect(all.tren).toHaveLength(12);
+      expect([all.tren[0].label, all.tren[11].label]).toEqual(['Jan 2026', 'Des 2026']);
+      expect(values(all.tren)).toMatchObject({
+        'Feb 2026': 1,
+        'Jun 2026': 3,
+        'Sep 2026': 1,
+        'Nov 2026': 2,
+      });
+      expect(all.tren.reduce((sum, bar) => sum + bar.value, 0)).toBe(7);
+      expect(all.perluPerhatian.total).toBe(2);
+
+      const active = async (role: string) => prisma.user.count({ where: { role, isActive: true } });
+      const pengguna = [
+        { key: 'pegawai', label: 'Pegawai', value: await active('pegawai') },
+        { key: 'admin_satker', label: 'Admin Provinsi', value: await active('admin_satker') },
+        { key: 'tim_jf', label: 'Admin JF', value: await active('tim_jf') },
+        { key: 'super_admin', label: 'Super Admin', value: await active('super_admin') },
+      ];
+      expect(all.pengguna).toEqual(pengguna);
+
+      const statistisi = await service.timJf({ jf: 'Statistisi' }, now);
+      expect(statistisi.jf).toBe('Statistisi');
+      expect(statistisi.ringkasan).toMatchObject({ total: 5, selesai: 3, persenSelesai: 60 });
+      expect(statistisi.tracking).toEqual([
+        { satker: 'BPS RI Pusat', selesai: 2, total: 3, persen: 67 },
+        { satker: 'BPS Provinsi Jawa Barat', selesai: 1, total: 2, persen: 50 },
+      ]);
+      expect(values(statistisi.tren)).toMatchObject({ 'Jun 2026': 2, 'Sep 2026': 0 });
+      expect(statistisi.perluPerhatian.total).toBe(2);
+      expect(statistisi.pengguna).toEqual(pengguna);
+
+      const prakom = await service.timJf({ jf: 'Pranata Komputer' }, now);
+      expect(prakom.ringkasan).toMatchObject({ total: 3, selesai: 1 });
+      expect(prakom.perluPerhatian).toEqual({ total: 0, items: [] });
+
+      const empty = await service.timJf({ jf: 'Dokter' }, now);
+      expect(empty.ringkasan).toEqual({
+        total: 0,
+        selesai: 0,
+        persenSelesai: 0,
+        perStatus: expect.any(Array) as unknown,
+      });
+      expect([empty.tracking, empty.tren.every((bar) => bar.value === 0)]).toEqual([[], true]);
+
+      // An unknown JF gives every JF
+      expect((await service.timJf({ jf: 'Astronot' }, now)).ringkasan.total).toBe(8);
+    });
+
+    it('lists verifikasi and perbaikan waiting longest first, at most 4, with the days', async () => {
+      const timJf = await createUser(app, ACTORS.tim_jf);
+      const jabar = await pegawai({ ...JABAR, name: 'Pegawai Jabar' });
+      const make = async (statusKey: StatusKey, name: string, logs: [string | null, string][]) => {
+        const usulan = await createUsulan(app, await pegawai({ ...BANDUNG, name }), statusKey, {
+          submittedAt: new Date('2026-09-01T00:00:00Z'),
+        });
+        for (const [fromStatus, at] of logs) {
+          await prisma.usulanStatusLog.create({
+            data: {
+              usulanId: usulan.id,
+              actorId: timJf.id,
+              fromStatus,
+              toStatus: statusKey,
+              createdAt: new Date(at),
+            },
+          });
+        }
+        return usulan;
+      };
+      // Sent in October, sent again after perbaikan on 1 December: 7 days
+      const a = await make('verifikasi', 'A', [
+        [null, '2026-10-01T03:00:00Z'],
+        ['perbaikan', '2026-12-01T03:00:00Z'],
+      ]);
+      const b = await make('perbaikan', 'B', [['verifikasi', '2026-11-20T03:00:00Z']]);
+      const d = await make('verifikasi', 'D', [[null, '2026-11-25T02:00:00Z']]);
+      const e = await make('verifikasi', 'E', [[null, '2026-12-05T04:00:00Z']]);
+      // No log: since sending, the newest
+      await createUsulan(app, jabar, 'verifikasi', {
+        submittedAt: new Date('2026-12-07T10:00:00Z'),
+      });
+      await make('disetujui', 'Bukan', [[null, '2026-01-01T00:00:00Z']]);
+
+      const { perluPerhatian } = await app
+        .get(DashboardService)
+        .timJf({}, new Date('2026-12-08T03:00:00Z'));
+      expect(perluPerhatian.total).toBe(5);
+      expect(
+        perluPerhatian.items.map(({ id, namaLengkap, satker, statusKey, statusLabel, hari }) => [
+          id,
+          namaLengkap,
+          satker,
+          statusKey,
+          statusLabel,
+          hari,
+        ]),
+      ).toEqual([
+        [b.id, 'B', 'BPS Kota Bandung', 'perbaikan', 'Perbaikan', 18],
+        [d.id, 'D', 'BPS Kota Bandung', 'verifikasi', 'Verifikasi', 13],
+        [a.id, 'A', 'BPS Kota Bandung', 'verifikasi', 'Verifikasi', 7],
+        [e.id, 'E', 'BPS Kota Bandung', 'verifikasi', 'Verifikasi', 2],
+      ]);
+      expect(perluPerhatian.items[2].sejak).toEqual(new Date('2026-12-01T03:00:00Z'));
+    });
+
+    it('gives Tim JF its dashboard with the filter of the query; Super Admin keeps the staff one', async () => {
+      await createUsulan(app, await pegawai(JABAR), 'selesai', {
+        jabatanFungsional: 'Statistisi',
+        submittedAt: new Date(),
+      });
+      await createUsulan(app, await pegawai(JABAR), 'verifikasi', {
+        jabatanFungsional: 'Pranata Komputer',
+        submittedAt: new Date(),
+      });
+      const timJf = await createUser(app, ACTORS.tim_jf);
+      const all = await open<TimJfDashboard>(timJf);
+      expect([all.type, all.jf, all.ringkasan.total]).toEqual(['tim_jf', null, 2]);
+      expect(all.jfOptions).toContain('Statistisi');
+      const filtered = await open<TimJfDashboard>(timJf, '?jf=Statistisi');
+      expect([filtered.jf, filtered.ringkasan.total, filtered.ringkasan.persenSelesai]).toEqual([
+        'Statistisi',
+        1,
+        100,
+      ]);
+
+      const superAdmin = await open<StaffDashboard>(await createUser(app, ACTORS.super_admin));
+      expect(superAdmin.type).toBe('staf');
     });
   });
 });

@@ -25,16 +25,17 @@ Versi lengkap ada di bagian [Versi Dependensi](#-versi-dependensi).
 
 Role disimpan di kolom `User.role` dan semua aturan akses diperiksa di server (guard NestJS). Router Vue hanya menyembunyikan halaman yang tidak berguna bagi role tersebut.
 
-| Role                            | Kunci          | Menu                                                                                                  |
-| ------------------------------- | -------------- | ----------------------------------------------------------------------------------------------------- |
-| **Pegawai**                     | `pegawai`      | Dashboard, Pengajuan Usulan, Pelacakan Status, Pelaporan Angka Kredit, Regulasi, Tim Kerja, Chat Box  |
-| **Admin Satuan Kerja Provinsi** | `admin_satker` | Dashboard, Pengajuan Usulan, Pelacakan Status, Regulasi, Tim Kerja, Chat Box                          |
-| **Tim Pembinaan JF**            | `tim_jf`       | Dashboard, Verifikasi Berkas Usulan Pegawai, Monitoring Progress UKOM, Regulasi, Chat Box (Messenger) |
-| **Super Admin**                 | `super_admin`  | Dashboard, Sinkronisasi Data SSO, Monitoring Progress UKOM, Regulasi, Daftar User                     |
+| Role                            | Kunci          | Menu                                                                                                 |
+| ------------------------------- | -------------- | ---------------------------------------------------------------------------------------------------- |
+| **Pegawai**                     | `pegawai`      | Dashboard, Pengajuan Usulan, Pelacakan Status, Pelaporan Angka Kredit, Regulasi, Tim Kerja, Chat Box |
+| **Admin Satuan Kerja Provinsi** | `admin_satker` | Dashboard, Pengajuan Usulan, Pelacakan Status, Regulasi, Tim Kerja, Chat Box                         |
+| **Tim Pembinaan JF**            | `tim_jf`       | Dashboard, Monitoring Progress UKOM, Pelaporan Angka Kredit, Tabulasi, Regulasi, Chat Box            |
+| **Super Admin**                 | `super_admin`  | Dashboard, Sinkronisasi Data SSO, Monitoring Progress UKOM, Regulasi, Daftar User                    |
 
 - Menu **Pengajuan Usulan** untuk Pegawai hanya muncul bila pegawai boleh mengajukan (Pegawai Pusat).
 - **Admin Satker** bukan staf. Ia mengajukan usulan atas nama pegawai Daerah di provinsinya sendiri.
-- Server juga mengizinkan Super Admin membuka Verifikasi dan Messenger.
+- Tim JF membuka **Verifikasi** dari dashboard (kartu Perlu Perhatian) dan dari Monitoring, tanpa item menu. Di header, badge Tim JF bertuliskan "Admin JF".
+- Server juga mengizinkan Super Admin membuka Verifikasi, Messenger, review Pelaporan Angka Kredit, dan Tabulasi.
 
 Semua halaman memakai satu layout dengan navbar, notifikasi, profil dengan tingkatan user, logout, dan tema dark/light. Menu chat menampilkan jumlah pesan belum dibaca.
 
@@ -57,7 +58,9 @@ Super Admin dapat mengembalikan status ke tahap sebelumnya (rollback) dengan ala
 - **Pengajuan Usulan** (`/pengajuan`): sinkron data SIMPEG/SIASN, entri data, upload 8 berkas persyaratan (PDF, maks 5 MB), kirim / kirim ulang.
 - **Pengajuan oleh Admin Satker** (`/satker/pengajuan`, `/satker/pelacakan`): pilih pegawai dalam provinsi, buat, perbaiki, dan kirim ulang usulan, lalu pantau usulan yang diajukan sendiri.
 - **Pelacakan Status** (`/pelacakan-status`): tracker, riwayat status, hasil MS/TMS, preview dan unduh surat usulan serta sertifikat UKOM.
-- **Pelaporan Angka Kredit** (`/pelaporan-angka-kredit`): angka kredit dari Harmonis (driver `fake`, `HARMONIS_DRIVER`), sinkron ulang, kirim laporan tahunan dengan bukti PDF, dan riwayat per tahun. Untuk semua Pegawai, hanya data milik sendiri.
+- **Pelaporan Angka Kredit** (`/pelaporan-angka-kredit`): angka kredit dari Harmonis (driver `fake`, `HARMONIS_DRIVER`), sinkron ulang, kirim laporan tahunan dengan bukti PDF, status review, kirim ulang laporan yang perlu perbaikan, dan riwayat per tahun. Untuk semua Pegawai, hanya data milik sendiri.
+- **Review Pelaporan Angka Kredit** (`/laporan-angka-kredit`): laporan semua pegawai dengan filter tahun, status, satker, provinsi, dan nama/NIP; review Diterima atau Perlu Perbaikan (catatan wajib). Untuk Tim JF dan Super Admin.
+- **Tabulasi** (`/tabulasi`): rekap usulan per satker dan status, dikelompokkan per provinsi, dengan filter JF dan tahun serta Ekspor CSV. Untuk Tim JF dan Super Admin.
 - **Verifikasi Berkas** (`/verifikasi`): daftar pegawai, berkas, pemeriksaan per berkas, keputusan MS/TMS.
 - **Monitoring Progress UKOM** (`/monitoring`): progres per pegawai, upload surat usulan dan sertifikat, rollback (Super Admin).
 - **Regulasi** (`/regulasi`, kelola di `/admin/regulasi`): daftar per kategori, pencarian, preview dan unduh; upload, edit, hapus untuk Tim JF dan Super Admin.

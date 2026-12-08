@@ -24,12 +24,14 @@ const MENUS: Record<keyof typeof ACTORS, string[]> = {
   pegawai_daerah: PEGAWAI.filter((label) => label !== 'Pengajuan Usulan'),
   pegawai_tanpa_satker: PEGAWAI.filter((label) => label !== 'Pengajuan Usulan'),
   admin_satker: SATKER,
+  // Stage 2A: Verifikasi opens from the dashboard and Monitoring instead
   tim_jf: [
     'Dashboard',
-    'Verifikasi Berkas Usulan Pegawai',
     'Monitoring Progress UKOM',
+    'Pelaporan Angka Kredit',
+    'Tabulasi',
     'Regulasi',
-    'Chat Box (Messenger)',
+    'Chat Box',
   ],
   super_admin: [
     'Dashboard',
@@ -74,6 +76,23 @@ describe('FR-DASH-1 layout', () => {
     expect(wrapper.get('.profile-name').text()).toBe('Nama Panjang Sekali');
     expect(wrapper.get('.breadcrumb-current').text()).toBe('Regulasi');
     expect(document.title).toBe('Portal JF BPS RI - Regulasi');
+  });
+
+  it('calls Tim JF "Admin JF" in the header badge only, and still opens Verifikasi', async () => {
+    fakeApi(() => ACTORS.tim_jf, {
+      'GET /api/verifikasi': () => ({
+        body: { data: [], meta: { page: 1, perPage: 15, total: 0 }, filters: {} },
+      }),
+    });
+    const { wrapper, router } = await openApp('/verifikasi');
+    expect(wrapper.get('.level-badge').text()).toBe('Admin JF');
+    expect(wrapper.get('.profile-panel-meta').text()).toContain('Tingkatan: Tim Pembinaan JF');
+    expect(router.currentRoute.value.name).toBe('verifikasi.index');
+    expect(wrapper.get('h1').text()).toContain('Verifikasi Berkas Usulan Pegawai');
+    expect(wrapper.find('[data-menu-route="verifikasi.index"]').exists()).toBe(false);
+
+    await router.push({ name: 'verifikasi.show', params: { id: 5 } });
+    expect(router.currentRoute.value.name).toBe('verifikasi.show');
   });
 
   it('opens the sidebar as a drawer; overlay click, Esc and navigation close it', async () => {

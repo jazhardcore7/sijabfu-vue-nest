@@ -119,6 +119,17 @@ describe('Pelaporan Angka Kredit', () => {
     expect((await sinkron(agent)).message).toBe(
       'Driver "harmonis-asli" belum dikonfigurasi. Angka kredit yang tersimpan tetap dipakai.',
     );
+
+    // The production warning names Harmonis, not SSO/SIMPEG
+    delete process.env.HARMONIS_DRIVER;
+    process.env.NODE_ENV = 'production';
+    try {
+      expect((await app.get(HarmonisService).syncUser(pegawai)).message).toBe(
+        'Driver Harmonis "fake" tidak diizinkan di production. Angka kredit yang tersimpan tetap dipakai.',
+      );
+    } finally {
+      process.env.NODE_ENV = 'test';
+    }
   });
 
   it.each(['pegawai_pusat', 'pegawai_daerah'] as const)(

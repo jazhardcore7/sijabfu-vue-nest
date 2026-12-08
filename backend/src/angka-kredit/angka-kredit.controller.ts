@@ -59,6 +59,25 @@ export class AngkaKreditController {
     return { message: `Laporan angka kredit tahun ${laporan.tahun} berhasil dikirim.`, laporan };
   }
 
+  /** A report marked Perlu Perbaikan, with a new proof. */
+  @UseGuards(UploadThrottlerGuard)
+  @Throttle({ default: { limit: 20, ttl: 60_000 } })
+  @UseInterceptors(buktiUpload)
+  @Post('laporan/:tahun/kirim-ulang')
+  @HttpCode(200)
+  async kirimUlang(
+    @CurrentUser() user: User,
+    @Param('tahun') tahun: string,
+    @Body() dto: LaporanAngkaKreditDto,
+    @UploadedPdfs() uploads: PdfUploads,
+  ): Promise<{ message: string; laporan: LaporanItem }> {
+    const laporan = await this.angkaKredit.kirimUlang(user, tahun, dto, uploads);
+    return {
+      message: `Laporan angka kredit tahun ${laporan.tahun} berhasil dikirim ulang.`,
+      laporan,
+    };
+  }
+
   @Get('laporan/:tahun/bukti')
   @PrivatePdf()
   async bukti(

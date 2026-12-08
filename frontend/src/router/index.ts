@@ -9,6 +9,8 @@ import DaftarUserPage from '../pages/DaftarUserPage.vue';
 import DashboardPage from '../pages/DashboardPage.vue';
 import ErrorPage from '../pages/ErrorPage.vue';
 import KelolaRegulasiPage from '../pages/KelolaRegulasiPage.vue';
+import LaporanAngkaKreditDetailPage from '../pages/LaporanAngkaKreditDetailPage.vue';
+import LaporanAngkaKreditPage from '../pages/LaporanAngkaKreditPage.vue';
 import LoginPage from '../pages/LoginPage.vue';
 import MessengerPage from '../pages/MessengerPage.vue';
 import MonitoringPage from '../pages/MonitoringPage.vue';
@@ -23,6 +25,7 @@ import SatkerUsulanBaruPage from '../pages/SatkerUsulanBaruPage.vue';
 import SatkerUsulanPage from '../pages/SatkerUsulanPage.vue';
 import SsoSimulasiPage from '../pages/SsoSimulasiPage.vue';
 import SsoSyncPage from '../pages/SsoSyncPage.vue';
+import TabulasiPage from '../pages/TabulasiPage.vue';
 import TimKerjaPage from '../pages/TimKerjaPage.vue';
 import TimKerjaProfilePage from '../pages/TimKerjaProfilePage.vue';
 import VerifikasiDetailPage from '../pages/VerifikasiDetailPage.vue';
@@ -158,6 +161,23 @@ export const routes: RouteRecordRaw[] = [
         undefined,
         MonitoringPage,
       ),
+      page(
+        'laporan-angka-kredit',
+        'laporan-ak.index',
+        'Pelaporan Angka Kredit',
+        STAFF,
+        undefined,
+        LaporanAngkaKreditPage,
+      ),
+      page(
+        'laporan-angka-kredit/:id',
+        'laporan-ak.show',
+        'Pelaporan Angka Kredit',
+        STAFF,
+        'Detail Laporan Angka Kredit',
+        LaporanAngkaKreditDetailPage,
+      ),
+      page('tabulasi', 'tabulasi', 'Tabulasi', STAFF, undefined, TabulasiPage),
       page('regulasi', 'regulasi', 'Regulasi', undefined, undefined, RegulasiPage),
       page(
         'admin/regulasi',
@@ -181,7 +201,7 @@ export const routes: RouteRecordRaw[] = [
       page(
         'messenger/:threadId?',
         'messenger.index',
-        'Chat Box (Messenger)',
+        'Chat Box',
         STAFF,
         'Messenger',
         MessengerPage,

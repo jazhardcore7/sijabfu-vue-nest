@@ -58,5 +58,7 @@ export const ICONS = {
   plus: '<path d="M12 5v14"/><path d="M5 12h14"/>',
   'clipboard-check':
     '<rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="m9 14 2 2 4-4"/>',
+  table:
+    '<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18"/><path d="M3 15h18"/><path d="M9 3v18"/>',
 } as const;
 export type IconName = keyof typeof ICONS;

@@ -1,5 +1,9 @@
 import { Injectable, NotFoundException, UnprocessableEntityException } from '@nestjs/common';
-import { LAPORAN_AK_MAX_MB } from '../common/domain';
+import {
+  LAPORAN_AK_MAX_MB,
+  LAPORAN_AK_STATUS_LABELS,
+  type LaporanAkStatus,
+} from '../common/domain';
 import { fieldError } from '../common/errors';
 import { FileStorage } from '../files/file-storage.service';
 import { PdfUploadInterceptor, type PdfUploads } from '../files/pdf-upload.interceptor';
@@ -25,8 +29,12 @@ export interface LaporanItem {
   angkaKredit: number;
   buktiName: string;
   catatan: string | null;
-  status: string;
+  status: LaporanAkStatus;
+  statusLabel: string;
   submittedAt: Date;
+  /** The note of Tim Pembinaan JF; required when the status is perbaikan. */
+  reviewCatatan: string | null;
+  reviewedAt: Date | null;
 }
 
 export interface AngkaKreditView {
@@ -117,6 +125,58 @@ export class AngkaKreditService {
     }
   }
 
+  /**
+   * Sends a report marked perbaikan again, with a new proof: it waits for the review again. The
+   * angka kredit of this year is taken again from the stored value; that of an earlier year stays.
+   */
+  async kirimUlang(
+    user: User,
+    tahun: string,
+    dto: LaporanAngkaKreditDto,
+    uploads: PdfUploads,
+  ): Promise<LaporanItem> {
+    const laporan = /^\d{4}$/.test(tahun)
+      ? await this.prisma.laporanAngkaKredit.findUnique({ where: unique(user, Number(tahun)) })
+      : null;
+    if (!laporan) throw new NotFoundException('Laporan tidak ditemukan.');
+    if (laporan.status !== ('perbaikan' satisfies LaporanAkStatus))
+      throw bukanPerbaikan(laporan.tahun);
+    const bukti = uploads.bukti;
+    if (!bukti) throw fieldError('bukti', 'Bukti laporan wajib diunggah.');
+
+    const stored =
+      laporan.tahun === tahunBerjalan()
+        ? await this.prisma.angkaKredit.findUnique({ where: { userId: user.id } })
+        : null;
+    const [path] = await this.storage.save('angka-kredit', [bukti.content]);
+    let count = 0;
+    try {
+      ({ count } = await this.prisma.laporanAngkaKredit.updateMany({
+        where: { id: laporan.id, status: 'perbaikan' satisfies LaporanAkStatus },
+        data: {
+          angkaKredit: stored?.nilai ?? laporan.angkaKredit,
+          buktiPath: path,
+          buktiName: bukti.originalName,
+          buktiSize: bukti.content.length,
+          catatan: dto.catatan || null,
+          status: 'terkirim' satisfies LaporanAkStatus,
+          submittedAt: new Date(),
+          reviewCatatan: null,
+          reviewedById: null,
+          reviewedAt: null,
+        },
+      }));
+    } finally {
+      if (count !== 1) await this.storage.remove([path]);
+    }
+    // Sent again at the same moment from another tab
+    if (count !== 1) throw bukanPerbaikan(laporan.tahun);
+    await this.storage.remove([laporan.buktiPath]);
+    return laporanItem(
+      await this.prisma.laporanAngkaKredit.findUniqueOrThrow({ where: { id: laporan.id } }),
+    );
+  }
+
   /** The proof of one of the user's own reports. */
   async bukti(user: User, tahun: string): Promise<{ path: string; size: number; name: string }> {
     const laporan = /^\d{4}$/.test(tahun)
@@ -136,7 +196,25 @@ function sudahDikirim(tahun: number): UnprocessableEntityException {
   return new UnprocessableEntityException(`Laporan angka kredit tahun ${tahun} sudah dikirim.`);
 }
 
+function bukanPerbaikan(tahun: number): UnprocessableEntityException {
+  return new UnprocessableEntityException(
+    `Laporan angka kredit tahun ${tahun} hanya dapat dikirim ulang saat berstatus Perlu Perbaikan.`,
+  );
+}
+
 function laporanItem(row: LaporanAngkaKredit): LaporanItem {
-  const { tahun, angkaKredit, buktiName, catatan, status, submittedAt } = row;
-  return { tahun, angkaKredit, buktiName, catatan, status, submittedAt };
+  const { tahun, angkaKredit, buktiName, catatan, submittedAt, reviewCatatan, reviewedAt } = row;
+  const status = row.status as LaporanAkStatus;
+  const statusLabel = LAPORAN_AK_STATUS_LABELS[status];
+  return {
+    tahun,
+    angkaKredit,
+    buktiName,
+    catatan,
+    status,
+    statusLabel,
+    submittedAt,
+    reviewCatatan,
+    reviewedAt,
+  };
 }

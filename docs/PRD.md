@@ -112,6 +112,7 @@ Environment variables (`backend/.env.example`, no real secrets):
 | Pengajuan Usulan | own, one active | 403 (exception FR-SATKER-6) | for pegawai in scope | 403 | 403 |
 | Pelacakan Status | own | own, read-only | own submitted (list and detail) | 403 | 403 |
 | Pelaporan Angka Kredit | own | own | 403 | 403 | 403 |
+| Review laporan angka kredit, Tabulasi | 403 | 403 | 403 | yes | yes |
 | Usulan files | own, unlock rules | own, unlock rules | own submitted, unlock rules | all | all |
 | Verifikasi, Monitoring | 403 | 403 | 403 | yes | yes |
 | Rollback | no | no | no | no | yes |
@@ -128,7 +129,7 @@ Guests get 401 from the API and are sent to `/login` by the router. The full rou
 
 - **Pegawai:** Dashboard, Pengajuan Usulan, Pelacakan Status, Pelaporan Angka Kredit, Regulasi, Tim Kerja, Chat Box. "Pengajuan Usulan" only when the user may submit.
 - **Admin Satker:** Dashboard, Pengajuan Usulan, Pelacakan Status, Regulasi, Tim Kerja, Chat Box.
-- **Tim JF:** Dashboard, Verifikasi Berkas Usulan Pegawai, Monitoring Progress UKOM, Regulasi, Chat Box (Messenger).
+- **Tim JF** (UI revamp, stage 2A): Dashboard, Monitoring Progress UKOM, Pelaporan Angka Kredit, Tabulasi, Regulasi, Chat Box. Verifikasi has no menu item; it opens from the dashboard (Perlu Perhatian) and from Monitoring. The header badge reads "Admin JF".
 - **Super Admin:** Dashboard, Sinkronisasi Data SSO, Monitoring Progress UKOM, Regulasi, Daftar User. (The server also lets Super Admin use Verifikasi and Messenger.)
 
 Chat menu items show an unread badge.
@@ -194,7 +195,8 @@ Sessions last 120 minutes. The session ID is regenerated on login and destroyed 
 | FR-DASH-1 | One layout: sidebar, navbar with breadcrumb and date/time, notification bell, theme toggle, profile menu with level badge, logout. Sidebar is a drawer on narrow screens; Esc and outside click close menus |
 | FR-DASH-2 | Menus per section 3.3 |
 | FR-DASH-3 | **Pegawai** (UI revamp, stage 1): greeting with name, jabatan and unit kerja; "Lacak Status" and, only if allowed, "Ajukan Usulan"; "Posisi Usulan Saya" for the latest submitted proposal (jenis, status badge, 4-stage stepper with perbaikan as a condition of Verifikasi, catatan, next step, link to Pelacakan Status) with separate empty states for Pusat and Daerah; "Angka Kredit Saya" (value, synced from Harmonis, last update); "Aktivitas Terakhir" (5 latest status changes of own proposals); a warning with "Lapor Sekarang" while this year's angka kredit report is not sent. Notifications stay in the bell |
-| FR-DASH-4 | **Staff:** link cards (internal, external, other) and quick-access link; proposal table (15 per page) with "Diajukan oleh"; bar charts per status, per `jenisUsulan`, and per month for the last 12 months (by `submittedAt`) |
+| FR-DASH-4a | **Tim JF** (UI revamp, stage 2A): greeting; JF filter in the address that every card but Pengguna follows; share of proposals selesai and a stacked bar per status; the 5 satkers with the most proposals; Perlu Perhatian (verifikasi and perbaikan, waiting longest first, 4 rows, links to Verifikasi); proposals sent per month for the last 12 months; active accounts per role. Drafts are not counted |
+| FR-DASH-4 | **Super Admin:** link cards (internal, external, other) and quick-access link; proposal table (15 per page) with "Diajukan oleh"; bar charts per status, per `jenisUsulan`, and per month for the last 12 months (by `submittedAt`) |
 | FR-DASH-5 | **Super Admin** also: SSO sync card (last run, counts, error, "Sinkronkan" with confirmation) and users per role |
 | FR-SATKER-5, 15 | **Admin Satker:** scope line; counts per status, total and drafts; chart per status; up to 10 unfinished own proposals; 5 latest notifications; warning if `provinsiKode` is empty. Only `submittedBy` = self |
 | FR-DASH-6 | Light/dark theme on `data-theme`, default from `prefers-color-scheme`, saved in `localStorage` key `sijabfu-theme`, applied before first paint |

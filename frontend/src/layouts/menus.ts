@@ -27,12 +27,14 @@ const MENUS: Record<Role, MenuItem[]> = {
     { label: 'Tim Kerja', route: 'tim-kerja', icon: 'users' },
     { label: 'Chat Box', route: 'chat.index', icon: 'message' },
   ],
+  // Verifikasi has no menu item: it opens from the dashboard and from Monitoring
   tim_jf: [
     { label: 'Dashboard', route: 'dashboard', icon: 'dashboard' },
-    { label: 'Verifikasi Berkas Usulan Pegawai', route: 'verifikasi.index', icon: 'search-check' },
     { label: 'Monitoring Progress UKOM', route: 'monitoring.index', icon: 'bar-chart' },
+    { label: 'Pelaporan Angka Kredit', route: 'laporan-ak.index', icon: 'clipboard-check' },
+    { label: 'Tabulasi', route: 'tabulasi', icon: 'table' },
     { label: 'Regulasi', route: 'admin.regulasi.index', icon: 'book' },
-    { label: 'Chat Box (Messenger)', route: 'messenger.index', icon: 'message' },
+    { label: 'Chat Box', route: 'messenger.index', icon: 'message' },
   ],
   super_admin: [
     { label: 'Dashboard', route: 'dashboard', icon: 'dashboard' },

@@ -20,6 +20,7 @@ import {
   LAPORAN_AK_DUMMY,
   REGULASI_AWAL,
   USULAN_DUMMY,
+  USULAN_HISTORIS,
   type Langkah,
   type UsulanSeed,
 } from './seed-data';
@@ -70,6 +71,8 @@ export async function seed(prisma: PrismaClient): Promise<void> {
     if (!exists) await prisma.regulasi.create({ data: regulasi });
   }
 
+  // Finished ones first: the latest proposal of a pegawai is the one with the highest id
+  for (const item of USULAN_HISTORIS) await seedUsulan(prisma, item);
   for (const item of USULAN_DUMMY) await seedUsulan(prisma, item);
   await seedAngkaKredit(prisma);
 }
@@ -152,7 +155,7 @@ async function seedUsulan(prisma: PrismaClient, item: UsulanSeed): Promise<void>
       },
     });
     await markBerkas(prisma, usulan, step);
-    await notifyAt(prisma, notifier, event, usulan, catatan, at);
+    await notifyAt(prisma, at, () => notifier.usulanTransition(event, usulan, catatan));
   }
 }
 
@@ -178,16 +181,10 @@ async function markBerkas(
   }
 }
 
-async function notifyAt(
-  prisma: PrismaClient,
-  notifier: NotificationDispatcher,
-  event: UsulanEvent,
-  usulan: Usulan,
-  catatan: string | null,
-  at: Date,
-): Promise<void> {
+/** Notifications sent by `send`, dated `at`. */
+async function notifyAt(prisma: PrismaClient, at: Date, send: () => Promise<void>): Promise<void> {
   const last = await prisma.notification.findFirst({ orderBy: { id: 'desc' } });
-  await notifier.usulanTransition(event, usulan, catatan);
+  await send();
   await prisma.notification.updateMany({
     where: { id: { gt: last?.id ?? 0 } },
     data: { createdAt: at, readAt: at < READ_BEFORE ? at : null },
@@ -204,8 +201,10 @@ async function adminOf(prisma: PrismaClient, pegawai: User): Promise<User> {
   return admin;
 }
 
-/** Angka kredit from the fake Harmonis, and the yearly reports with a dummy proof. */
+/** Angka kredit from the fake Harmonis, and the yearly reports with a dummy proof and a review. */
 async function seedAngkaKredit(prisma: PrismaClient): Promise<void> {
+  const reviewer = await prisma.user.findUniqueOrThrow({ where: { nip: DEMO_ACCOUNTS[0].nip } });
+  const notifier = new NotificationDispatcher(prisma as PrismaService);
   const syncedAt = new Date(ANGKA_KREDIT_SYNCED_AT);
   for (const [nip, nilai] of Object.entries(FAKE_ANGKA_KREDIT)) {
     if (BELUM_SINKRON_HARMONIS.includes(nip)) continue;
@@ -214,7 +213,7 @@ async function seedAngkaKredit(prisma: PrismaClient): Promise<void> {
     await prisma.angkaKredit.create({ data: { userId: user.id, nilai, syncedAt } });
   }
 
-  for (const { nip, tahun, at } of LAPORAN_AK_DUMMY) {
+  for (const { nip, tahun, at, review, reviewedAt } of LAPORAN_AK_DUMMY) {
     const user = await prisma.user.findUniqueOrThrow({ where: { nip } });
     const unique = { userId_tahun: { userId: user.id, tahun } };
     if (await prisma.laporanAngkaKredit.findUnique({ where: unique })) continue;
@@ -224,7 +223,8 @@ async function seedAngkaKredit(prisma: PrismaClient): Promise<void> {
       `Laporan Angka Kredit ${tahun}`,
     );
     const nilai = FAKE_ANGKA_KREDIT[nip];
-    await prisma.laporanAngkaKredit.create({
+    const reviewed = review.status !== 'terkirim';
+    const laporan = await prisma.laporanAngkaKredit.create({
       data: {
         userId: user.id,
         tahun,
@@ -234,8 +234,16 @@ async function seedAngkaKredit(prisma: PrismaClient): Promise<void> {
         buktiName: `laporan-angka-kredit-${tahun}.pdf`,
         buktiSize: size,
         submittedAt: new Date(at),
+        status: review.status,
+        ...(reviewed && {
+          reviewCatatan: review.catatan ?? null,
+          reviewedById: reviewer.id,
+          reviewedAt: new Date(reviewedAt),
+        }),
       },
     });
+    if (reviewed)
+      await notifyAt(prisma, new Date(reviewedAt), () => notifier.laporanReview(laporan));
   }
 }
 

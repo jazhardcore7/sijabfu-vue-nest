@@ -23,7 +23,7 @@ export class HarmonisService {
 
   /** Resolved per call, so a wrong driver gives a warning instead of stopping the API. */
   client(): HarmonisClient {
-    assertFakeDriver(process.env.HARMONIS_DRIVER);
+    assertFakeDriver(process.env.HARMONIS_DRIVER, 'Harmonis');
     return new FakeHarmonisClient();
   }
 

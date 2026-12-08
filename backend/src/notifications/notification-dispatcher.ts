@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import type { Role } from '../common/domain';
 import { limitText } from '../common/limit-text';
-import type { ChatMessage, User, Usulan } from '../generated/prisma/client';
+import type { ChatMessage, LaporanAngkaKredit, User, Usulan } from '../generated/prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { statusText, type NotificationText } from './status-text';
 import { UsulanNotifier, type UsulanEvent } from './usulan-notifier';
@@ -42,6 +42,26 @@ export class NotificationDispatcher extends UsulanNotifier {
       const text = statusText(event, usulan, recipient);
       return catatan ? { ...text, pesan: `${text.pesan} Catatan: ${catatan}` } : text;
     });
+  }
+
+  /** The result of a review of a yearly angka kredit report, for the pegawai. */
+  async laporanReview(laporan: LaporanAngkaKredit): Promise<void> {
+    const recipients = await this.prisma.user.findMany({ where: { id: laporan.userId } });
+    const diterima = laporan.status === 'diterima';
+    const data = { laporanId: laporan.id, tahun: laporan.tahun, status: laporan.status };
+    await this.save(
+      recipients,
+      'angka_kredit',
+      diterima ? 'laporanDiterima' : 'laporanPerbaikan',
+      data,
+      () => ({
+        judul: diterima ? 'Laporan angka kredit diterima' : 'Laporan angka kredit perlu perbaikan',
+        pesan: diterima
+          ? `Laporan angka kredit tahun ${laporan.tahun} Anda telah diterima.`
+          : `Laporan angka kredit tahun ${laporan.tahun} Anda perlu perbaikan. Catatan: ${laporan.reviewCatatan}`,
+        url: '/pelaporan-angka-kredit',
+      }),
+    );
   }
 
   /** A message of the thread owner goes to the team, any other one to the owner. */

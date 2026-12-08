@@ -31,9 +31,9 @@ model User {
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
 
-  usulan          Usulan[]          @relation("pegawai")
-  usulanSubmitted Usulan[]          @relation("submitter")
-  usulanVerified  Usulan[]          @relation("verifier")
+  usulan          Usulan[]             @relation("pegawai")
+  usulanSubmitted Usulan[]             @relation("submitter")
+  usulanVerified  Usulan[]             @relation("verifier")
   statusLogs      UsulanStatusLog[]
   regulasi        Regulasi[]
   chatThread      ChatThread?
@@ -42,6 +42,7 @@ model User {
   ssoSyncLogs     SsoSyncLog[]
   angkaKredit     AngkaKredit?
   laporanAk       LaporanAngkaKredit[]
+  laporanReviewed LaporanAngkaKredit[] @relation("laporanReviewer")
 
   @@index([satkerTipe])
   @@index([provinsiKode])
@@ -196,25 +197,30 @@ model AngkaKredit {
   user User @relation(fields: [userId], references: [id])
 }
 
-// One yearly report per pegawai. Review statuses come with the staff stage
+// One yearly report per pegawai. Status: terkirim (waiting for review), diterima or perbaikan
 model LaporanAngkaKredit {
-  id          Int      @id @default(autoincrement())
-  userId      Int
-  tahun       Int
-  angkaKredit Float
-  buktiPath   String
-  buktiName   String
-  buktiSize   Int
-  catatan     String?
-  status      String   @default("terkirim")
-  submittedAt DateTime
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+  id            Int       @id @default(autoincrement())
+  userId        Int
+  tahun         Int
+  angkaKredit   Float
+  buktiPath     String
+  buktiName     String
+  buktiSize     Int
+  catatan       String?
+  status        String    @default("terkirim")
+  submittedAt   DateTime
+  reviewCatatan String?
+  reviewedById  Int?
+  reviewedAt    DateTime?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
 
-  user User @relation(fields: [userId], references: [id])
+  user       User  @relation(fields: [userId], references: [id])
+  reviewedBy User? @relation("laporanReviewer", fields: [reviewedById], references: [id])
 
   @@unique([userId, tahun])
   @@index([tahun])
+  @@index([status])
 }
 
 model Session {

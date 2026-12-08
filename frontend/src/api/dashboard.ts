@@ -65,5 +65,34 @@ export interface StaffDashboardData {
   superAdmin: { ssoSync: SsoSyncSummary | null; usersPerRole: ChartBar[] } | null;
 }
 
+/** Tim JF: every card but `pengguna` follows the `jf` query. */
+export interface TimJfDashboardData {
+  type: 'tim_jf';
+  /** Null for every JF. */
+  jf: string | null;
+  jfOptions: string[];
+  ringkasan: { total: number; selesai: number; persenSelesai: number; perStatus: ChartBar[] };
+  /** The 5 satkers with the most proposals. */
+  tracking: { satker: string; selesai: number; total: number; persen: number }[];
+  /** Verifikasi and perbaikan, waiting longest first; at most 4 items. */
+  perluPerhatian: {
+    total: number;
+    items: {
+      id: number;
+      namaLengkap: string;
+      satker: string;
+      statusKey: StatusKey;
+      statusLabel: string;
+      sejak: string;
+      hari: number;
+    }[];
+  };
+  /** Proposals sent per month, the last 12 months. */
+  tren: ChartBar[];
+  /** Active accounts per role. */
+  pengguna: ChartBar[];
+}
+
 /** GET dashboard: the shape depends on the role. */
-export type DashboardData = PegawaiDashboardData | SatkerDashboardData | StaffDashboardData;
+export type DashboardData =
+  PegawaiDashboardData | SatkerDashboardData | StaffDashboardData | TimJfDashboardData;

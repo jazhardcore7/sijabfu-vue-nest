@@ -1118,38 +1118,151 @@ export const USULAN_DUMMY: readonly UsulanSeed[] = [
 export const ANGKA_KREDIT_SYNCED_AT = wib('2026-12-02T07:00');
 export const BELUM_SINKRON_HARMONIS: readonly string[] = ['199607112019031002'];
 
-const LAPOR_2025 = [
-  BUDI_NIP,
-  '199808182022032005',
-  ANDI_NIP,
-  '199204122015032001',
-  '199011072014031002',
-  '199703222019121001',
-  '198805302011012003',
-  '198602142009021001',
-  '199508172018021001',
-  '199112252014032002',
-  '198707092010031003',
-  '199810042021012001',
-  '199306182017011002',
-  '199402282018031001',
-  '199001202013032004',
+type Review = { status: 'terkirim' } | { status: 'diterima' | 'perbaikan'; catatan?: string };
+
+const DITERIMA: Review = { status: 'diterima' };
+const MENUNGGU: Review = { status: 'terkirim' };
+const perbaikan = (catatan: string): Review => ({ status: 'perbaikan', catatan });
+
+const LAPOR_2025: [string, Review][] = [
+  [BUDI_NIP, DITERIMA],
+  ['199808182022032005', DITERIMA],
+  [ANDI_NIP, perbaikan('Bukti belum memuat tanda tangan pejabat penilai. Unggah ulang PAK 2025.')],
+  ['199204122015032001', DITERIMA],
+  ['199011072014031002', DITERIMA],
+  ['199703222019121001', perbaikan('Angka kredit pada bukti berbeda dengan Harmonis.')],
+  ['198805302011012003', DITERIMA],
+  ['198602142009021001', DITERIMA],
+  ['199508172018021001', DITERIMA],
+  ['199112252014032002', DITERIMA],
+  ['198707092010031003', DITERIMA],
+  ['199810042021012001', DITERIMA],
+  ['199306182017011002', DITERIMA],
+  ['199402282018031001', MENUNGGU],
+  ['199001202013032004', DITERIMA],
 ];
-const LAPOR_2026 = [
-  BUDI_NIP,
-  '199808182022032005',
-  '199204122015032001',
-  '199703222019121001',
-  '198805302011012003',
-  '198602142009021001',
-  '199112252014032002',
-  '198707092010031003',
-  '199402282018031001',
-  '199001202013032004',
+const LAPOR_2026: [string, Review][] = [
+  [BUDI_NIP, MENUNGGU],
+  ['199808182022032005', DITERIMA],
+  ['199204122015032001', DITERIMA],
+  [
+    '199703222019121001',
+    perbaikan('Halaman kedua bukti tidak terbaca. Unggah ulang hasil pindaian yang jelas.'),
+  ],
+  ['198805302011012003', MENUNGGU],
+  ['198602142009021001', DITERIMA],
+  ['199112252014032002', DITERIMA],
+  ['198707092010031003', perbaikan('Bukti yang diunggah adalah PAK tahun 2024.')],
+  ['199402282018031001', MENUNGGU],
+  ['199001202013032004', MENUNGGU],
 ];
 
-/** Yearly reports already sent: 2025 for most pegawai, 2026 for half of them (not Andi). */
-export const LAPORAN_AK_DUMMY: readonly { nip: string; tahun: number; at: string }[] = [
-  ...LAPOR_2025.map((nip, i) => ({ nip, tahun: 2025, at: wib(`2025-11-${10 + i}T09:00`) })),
-  ...LAPOR_2026.map((nip, i) => ({ nip, tahun: 2026, at: wib(`2026-11-${16 + i}T10:30`) })),
+/**
+ * Yearly reports already sent: 2025 for most pegawai, 2026 for half of them (not Andi). Reviewed
+ * reports were reviewed by the first demo Tim JF account at `reviewedAt`.
+ */
+export const LAPORAN_AK_DUMMY: readonly {
+  nip: string;
+  tahun: number;
+  at: string;
+  review: Review;
+  reviewedAt: string;
+}[] = [
+  ...LAPOR_2025.map(([nip, review], i) => ({
+    nip,
+    tahun: 2025,
+    at: wib(`2025-11-${10 + i}T09:00`),
+    review,
+    reviewedAt: wib(`2025-12-${String(1 + i).padStart(2, '0')}T14:00`),
+  })),
+  ...LAPOR_2026.map(([nip, review], i) => ({
+    nip,
+    tahun: 2026,
+    at: wib(`2026-11-${16 + i}T10:30`),
+    review,
+    reviewedAt: wib(`2026-11-${27 + Math.floor(i / 4)}T13:${String(10 + i).padStart(2, '0')}`),
+  })),
 ];
+
+const PERENCANA = 'Perencana';
+const ANALIS_SDM = 'Analis SDM Aparatur';
+const HUMAS = 'Pranata Humas';
+const ARSIPARIS = 'Arsiparis';
+const ASISTEN = 'Asisten Statistisi';
+const PRAKOM = 'Pranata Komputer';
+const STATISTISI = 'Statistisi';
+
+/** [nip, jenis usulan, jabatan fungsional, day of sending, sent back once with TMS] */
+const HISTORIS: [string, string, string, string, boolean][] = [
+  ['198602142009021001', KENAIKAN, PRAKOM, '2025-11-10', false],
+  ['199112252014032002', KENAIKAN, STATISTISI, '2025-12-08', true],
+  ['199011072014031002', KENAIKAN, PRAKOM, '2026-01-12', false],
+  ['200001012024011001', KENAIKAN, PRAKOM, '2026-01-19', true],
+  ['199306182017011002', PERPINDAHAN, ARSIPARIS, '2026-01-26', false],
+  ['199703222019121001', KENAIKAN, STATISTISI, '2026-02-09', false],
+  ['198602142009021001', PERPINDAHAN, ANALIS_SDM, '2026-02-16', false],
+  ['198707092010031003', KENAIKAN, STATISTISI, '2026-02-23', true],
+  ['198805302011012003', PERPINDAHAN, PERENCANA, '2026-03-09', false],
+  ['200002022024012002', KENAIKAN, ASISTEN, '2026-03-16', false],
+  ['199810042021012001', KENAIKAN, STATISTISI, '2026-03-23', false],
+  ['199011072014031002', PERPINDAHAN, HUMAS, '2026-04-06', true],
+  ['200003032024013003', KENAIKAN, ASISTEN, '2026-04-13', false],
+  ['199112252014032002', PERPINDAHAN, PERENCANA, '2026-04-20', false],
+  ['199402282018031001', KENAIKAN, STATISTISI, '2026-04-27', true],
+  ['200001012024011001', PERPINDAHAN, ARSIPARIS, '2026-05-11', false],
+  ['199001202013032004', KENAIKAN, STATISTISI, '2026-05-18', false],
+  ['199703222019121001', PERPINDAHAN, ANALIS_SDM, '2026-06-08', false],
+  ['198602142009021001', KENAIKAN, PRAKOM, '2026-06-15', true],
+  ['198707092010031003', PERPINDAHAN, PERENCANA, '2026-06-22', false],
+  ['198805302011012003', KENAIKAN, STATISTISI, '2026-07-06', false],
+  ['199402282018031001', PERPINDAHAN, HUMAS, '2026-07-06', false],
+  ['199011072014031002', KENAIKAN, PRAKOM, '2026-07-13', false],
+  ['200002022024012002', PERPINDAHAN, STATISTISI, '2026-07-20', true],
+  ['199810042021012001', PERPINDAHAN, ANALIS_SDM, '2026-07-27', false],
+  ['200001012024011001', KENAIKAN, PRAKOM, '2026-08-10', false],
+  ['200003032024013003', PERPINDAHAN, STATISTISI, '2026-08-17', false],
+  ['198707092010031003', KENAIKAN, STATISTISI, '2026-08-24', false],
+  ['199703222019121001', KENAIKAN, STATISTISI, '2026-09-07', true],
+  ['199402282018031001', KENAIKAN, STATISTISI, '2026-09-21', false],
+  ['199001202013032004', PERPINDAHAN, ARSIPARIS, '2026-09-28', false],
+  ['199810042021012001', KENAIKAN, STATISTISI, '2026-10-05', false],
+];
+
+const addDays = (day: string, days: number) =>
+  new Date(Date.parse(`${day}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10);
+
+/**
+ * 32 finished proposals of 13 pegawai over the last 12 months, for the Tim JF dashboard and
+ * Tabulasi. Each one ends before the next proposal of its pegawai is made, so the proposals of
+ * USULAN_DUMMY stay the latest. Andi, Budi and pegawai with a draft or without a proposal get none.
+ */
+export const USULAN_HISTORIS: readonly UsulanSeed[] = HISTORIS.map(
+  ([nip, jenis, jf, day, tms], i) => {
+    const [year, month] = day.split('-');
+    const kirim = (days: number, time: string) => wib(`${addDays(day, days)}T${time}`);
+    return usulan(
+      nip,
+      jenis,
+      jf,
+      `H-${String(i + 1).padStart(3, '0')}/KP.320/${month}/${year}`,
+      kirim(-2, '10:00'),
+      [
+        { langkah: 'kirim', at: kirim(0, '09:00') },
+        ...(tms
+          ? [
+              {
+                langkah: 'tms' as const,
+                at: kirim(3, '14:00'),
+                catatan: 'SKP belum ditandatangani pejabat penilai.',
+                perbaiki: 'skp' as const,
+              },
+              { langkah: 'kirim-ulang' as const, at: kirim(6, '08:30') },
+            ]
+          : []),
+        { langkah: 'ms', at: kirim(9, '15:00'), catatan: 'Berkas memenuhi syarat.' },
+        { langkah: 'surat', at: kirim(16, '10:00') },
+        { langkah: 'sertifikat', at: kirim(30, '15:30'), hasilUkom: 'Lulus' },
+      ],
+    );
+  },
+);

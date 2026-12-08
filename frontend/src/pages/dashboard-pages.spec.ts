@@ -5,6 +5,7 @@ import type {
   PegawaiDashboardData,
   SatkerDashboardData,
   StaffDashboardData,
+  TimJfDashboardData,
 } from '../api/dashboard';
 import type { AuthUser } from '../stores/auth';
 import type { NotificationItem } from '../stores/notifications';
@@ -390,7 +391,8 @@ describe('Staff dashboard', () => {
   });
 
   it('FR-DASH-4 shows charts, link cards and the paged table with "Diajukan oleh"', async () => {
-    const { wrapper, calls } = await dashboard(ACTORS.tim_jf, data());
+    // Super Admin: Tim JF has its own dashboard since stage 2A
+    const { wrapper, calls } = await dashboard(ACTORS.super_admin, data());
     expect(wrapper.findAll('[data-chart]').map((chart) => chart.attributes('data-chart'))).toEqual([
       'per-status',
       'per-jenis',
@@ -472,6 +474,170 @@ describe('Staff dashboard', () => {
     expect(calls('POST')).toHaveLength(2);
     expect(router.currentRoute.value.name).toBe('admin.sso-sync');
     expect(wrapper.text()).toContain('Sinkronisasi selesai');
+  });
+});
+
+describe('Tim JF dashboard', () => {
+  const MONTHS = [
+    'Jan',
+    'Feb',
+    'Mar',
+    'Apr',
+    'Mei',
+    'Jun',
+    'Jul',
+    'Agu',
+    'Sep',
+    'Okt',
+    'Nov',
+    'Des',
+  ];
+  const data = (part: Partial<TimJfDashboardData> = {}): TimJfDashboardData => ({
+    type: 'tim_jf',
+    jf: null,
+    jfOptions: ['Pranata Komputer', 'Statistisi'],
+    ringkasan: {
+      total: 20,
+      selesai: 9,
+      persenSelesai: 45,
+      perStatus: [
+        { key: 'verifikasi', label: 'Verifikasi', value: 5 },
+        { key: 'perbaikan', label: 'Perbaikan', value: 3 },
+        { key: 'disetujui', label: 'Disetujui (MS)', value: 2 },
+        { key: 'ditetapkan', label: 'Ditetapkan', value: 1 },
+        { key: 'selesai', label: 'Selesai', value: 9 },
+      ],
+    },
+    tracking: [
+      { satker: 'BPS RI Pusat', selesai: 4, total: 8, persen: 50 },
+      { satker: 'BPS Kota Bandung', selesai: 1, total: 4, persen: 25 },
+    ],
+    perluPerhatian: {
+      total: 8,
+      items: [
+        {
+          id: 9,
+          namaLengkap: 'Rudi',
+          satker: 'BPS RI Pusat',
+          statusKey: 'perbaikan',
+          statusLabel: 'Perbaikan',
+          sejak: '2026-11-20T03:00:00.000Z',
+          hari: 18,
+        },
+        {
+          id: 4,
+          namaLengkap: 'Budi',
+          satker: 'BPS Kota Bandung',
+          statusKey: 'verifikasi',
+          statusLabel: 'Verifikasi',
+          sejak: '2026-12-01T03:00:00.000Z',
+          hari: 7,
+        },
+      ],
+    },
+    tren: MONTHS.map((month, i) => ({ label: `${month} 2026`, value: i === 6 ? 9 : i % 3 })),
+    pengguna: [
+      { key: 'pegawai', label: 'Pegawai', value: 20 },
+      { key: 'admin_satker', label: 'Admin Provinsi', value: 20 },
+      { key: 'tim_jf', label: 'Admin JF', value: 20 },
+      { key: 'super_admin', label: 'Super Admin', value: 19 },
+    ],
+    ...part,
+  });
+
+  it('shows the greeting, the summary, tracking, attention, trend and users', async () => {
+    const { wrapper } = await dashboard(ACTORS.tim_jf, data());
+    const head = wrapper.get('.tj-head').text();
+    expect(head).toContain('Selamat datang');
+    expect(head).toContain('Nama Panjang Sekali');
+    expect(head).toContain('Bersama membina, mengembangkan, dan mewujudkan ASN yang profesional.');
+    const options = wrapper.findAll('#tj-jf option').map((o) => o.text());
+    expect(options).toEqual(['Semua JF', 'Pranata Komputer', 'Statistisi']);
+    expect(wrapper.get('[data-section="filter-jf"]').text()).toContain(
+      'Seluruh data di bawah mengikuti JF yang dipilih.',
+    );
+
+    const ringkasan = wrapper.get('[data-section="ringkasan"]');
+    expect(ringkasan.get('.tj-donut-text').text()).toBe('45%');
+    expect(ringkasan.text()).toContain('Usulan selesai');
+    expect(ringkasan.get('[data-value="selesai"]').text()).toBe('9');
+    expect(ringkasan.text()).toContain('9 dari 20 usulan');
+    expect(ringkasan.text()).toContain('Total: 20 usulan');
+    const legend = ringkasan
+      .findAll('.tj-legend li')
+      .map((li) => [li.get('.tj-legend-label').text(), li.get('strong').text()]);
+    expect(legend).toEqual([
+      ['Verifikasi', '5'],
+      ['Perbaikan', '3'],
+      ['Disetujui (MS)', '2'],
+      ['Ditetapkan', '1'],
+      ['Selesai', '9'],
+    ]);
+    expect(ringkasan.findAll('.tj-stack-seg')).toHaveLength(5);
+
+    const tracking = wrapper.findAll('[data-section="tracking"] li').map((li) => li.text());
+    expect(tracking[0]).toContain('BPS RI Pusat');
+    expect(tracking[0]).toContain('4 dari 8 · 50%');
+
+    const attn = wrapper.get('[data-section="perlu-perhatian"]');
+    expect(attn.get('[data-value="tertunda"]').text()).toBe('8 usulan tertunda');
+    expect(attn.findAll('li .status-badge').map((b) => b.text())).toEqual([
+      'Perlu perbaikan',
+      'Menunggu 7 hari',
+    ]);
+    expect(attn.findAll('[data-action="buka"]').map((a) => a.attributes('href'))).toEqual([
+      '/verifikasi/9',
+      '/verifikasi/4',
+    ]);
+    expect(attn.get('[data-action="lihat-semua"]').attributes('href')).toBe('/verifikasi');
+
+    const tren = wrapper.get('[data-section="tren"]');
+    expect(tren.findAll('.tj-axis').map((t) => t.text())).toEqual(MONTHS);
+    expect(tren.findAll('.tj-peak')).toHaveLength(1);
+    expect(tren.get('[data-peak]').text()).toBe('9');
+
+    const pengguna = wrapper.get('[data-section="pengguna"]').text();
+    for (const label of ['Pegawai', 'Admin Provinsi', 'Admin JF', 'Super Admin']) {
+      expect(pengguna).toContain(label);
+    }
+    expect(pengguna).not.toContain('Pimpinan');
+    expect(wrapper.text()).not.toContain('Tambah Admin Provinsi');
+  });
+
+  it('keeps the JF in the address and asks the server again; Reset Filter clears it', async () => {
+    const { wrapper, router, calls } = await dashboard(ACTORS.tim_jf, data());
+    await wrapper.get('#tj-jf').setValue('Statistisi');
+    await flushPromises();
+    expect(router.currentRoute.value.query).toEqual({ jf: 'Statistisi' });
+    expect(calls('GET')).toContain('/api/dashboard?jf=Statistisi');
+
+    await click(wrapper, '[data-action="reset-filter"]');
+    expect(router.currentRoute.value.query).toEqual({});
+  });
+
+  it('opens Verifikasi from "Buka" and "Lihat semua"', async () => {
+    const { wrapper, router } = await dashboard(ACTORS.tim_jf, data());
+    await click(wrapper, '[data-action="buka"]');
+    expect(router.currentRoute.value.fullPath).toBe('/verifikasi/9');
+    await router.push('/dashboard');
+    await flushPromises();
+    await click(wrapper, '[data-action="lihat-semua"]');
+    expect(router.currentRoute.value.name).toBe('verifikasi.index');
+  });
+
+  it('says so when the JF has no proposals, and keeps the users', async () => {
+    const empty = data({
+      jf: 'Dokter',
+      ringkasan: { total: 0, selesai: 0, persenSelesai: 0, perStatus: [] },
+      tracking: [],
+      perluPerhatian: { total: 0, items: [] },
+    });
+    const { wrapper } = await dashboard(ACTORS.tim_jf, empty);
+    expect(wrapper.get('[data-section="empty-jf"]').text()).toContain('Belum ada usulan JF Dokter');
+    for (const section of ['ringkasan', 'tracking', 'perlu-perhatian', 'tren']) {
+      expect(wrapper.find(`[data-section="${section}"]`).exists()).toBe(false);
+    }
+    expect(wrapper.find('[data-section="pengguna"]').exists()).toBe(true);
   });
 });
 

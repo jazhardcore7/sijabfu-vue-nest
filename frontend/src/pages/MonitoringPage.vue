@@ -110,4 +110,14 @@ async function done(result: { type: 'success' | 'error'; message: string; refres
 .mon-alerts {
   scroll-margin-top: 96px;
 }
+/* Cards as on the dashboard: no thick top accent, the status shows as a dot */
+.stats-grid .stat-card {
+  padding: var(--sp-4) var(--sp-5);
+  border-top: 1px solid var(--c-border);
+  border-radius: var(--r-xl);
+  box-shadow: var(--sh-1);
+}
+.stats-grid .stat-card.active-filter {
+  border-color: var(--c-primary);
+}
 </style>

@@ -1,9 +1,11 @@
 <script setup lang="ts">
-import { nextTick, ref, useTemplateRef } from 'vue';
+import { computed, nextTick, reactive, ref, useTemplateRef } from 'vue';
 import {
   buktiUrl,
   formatAngkaKredit,
+  kirimUlangUrl,
   type AngkaKreditData,
+  type LaporanStatus,
   type SinkronResult,
 } from '../api/angka-kredit';
 import { ApiError, apiPost } from '../api/http';
@@ -27,6 +29,50 @@ const errors = ref<Record<string, string[]>>({});
 const form = useTemplateRef('form');
 
 const tanggal = (iso: string) => formatDate(iso).replace(/^0/, '');
+
+/** Colour of the review status, from the status colours. */
+const STATUS_COLOR: Record<LaporanStatus, string> = {
+  terkirim: 'verifikasi',
+  diterima: 'selesai',
+  perbaikan: 'perbaikan',
+};
+
+/** Reports Tim JF sent back: each one can be sent again with a new proof. */
+const perbaikan = computed(() => data.value?.riwayat.filter((r) => r.status === 'perbaikan') ?? []);
+const ulang = reactive<Record<number, { file: File | null; catatan: string }>>({});
+const ulangErrors = ref<Record<number, Record<string, string[]>>>({});
+const resending = ref<number | null>(null);
+const ulangForm = (tahun: number) => (ulang[tahun] ??= { file: null, catatan: '' });
+
+async function kirimUlang(tahun: number) {
+  if (resending.value !== null) return;
+  resending.value = tahun;
+  notice.value = null;
+  ulangErrors.value = {};
+  const values = ulangForm(tahun);
+  const body = new FormData();
+  body.set('catatan', values.catatan);
+  if (values.file) body.set('bukti', values.file);
+  try {
+    const { message } = await apiPost<{ message: string }>(kirimUlangUrl(tahun), body);
+    notice.value = { type: 'success', message };
+    delete ulang[tahun];
+    await load();
+  } catch (reason) {
+    if (reason instanceof ApiError && Object.keys(reason.errors).length > 0) {
+      ulangErrors.value = { [tahun]: reason.errors };
+      await nextTick();
+      document
+        .querySelector<HTMLElement>(`[data-form="kirim-ulang-${tahun}"] [aria-invalid]`)
+        ?.focus();
+    } else {
+      notice.value = { type: 'error', message: messageOf(reason) };
+      if (reason instanceof ApiError && reason.status === 422) await load();
+    }
+  } finally {
+    resending.value = null;
+  }
+}
 
 async function sinkron() {
   if (syncing.value) return;
@@ -131,10 +177,30 @@ function messageOf(reason: unknown): string {
         <section class="dash-card ak-card" data-section="laporan-tahun-ini">
           <h2 class="ak-label">Laporan Tahun {{ data.tahun }}</h2>
 
-          <div v-if="data.laporanTahunIni" class="ak-sent" data-state="terkirim">
-            <span class="status-badge" data-status="selesai">
-              <AppIcon name="check-circle" /> Terkirim
+          <div
+            v-if="data.laporanTahunIni"
+            class="ak-sent"
+            :data-state="data.laporanTahunIni.status"
+          >
+            <span
+              class="status-badge"
+              :data-status="STATUS_COLOR[data.laporanTahunIni.status]"
+              data-review-status
+            >
+              <AppIcon
+                :name="
+                  data.laporanTahunIni.status === 'perbaikan' ? 'alert-circle' : 'check-circle'
+                "
+              />
+              {{ data.laporanTahunIni.statusLabel }}
             </span>
+            <AppAlert
+              v-if="data.laporanTahunIni.status === 'perbaikan'"
+              type="warning"
+              data-section="review-catatan"
+            >
+              <strong>Catatan Tim Pembinaan JF:</strong> {{ data.laporanTahunIni.reviewCatatan }}
+            </AppAlert>
             <dl class="ak-kv">
               <dt>Angka kredit dilaporkan</dt>
               <dd>{{ formatAngkaKredit(data.laporanTahunIni.angkaKredit) }}</dd>
@@ -223,6 +289,73 @@ function messageOf(reason: unknown): string {
         </section>
       </div>
 
+      <section
+        v-if="perbaikan.length"
+        class="dash-card ak-card ak-ulang"
+        data-section="laporan-perbaikan"
+      >
+        <h2 class="ak-heading">Laporan Perlu Perbaikan</h2>
+        <p class="ak-muted">
+          Unggah bukti baru sesuai catatan Tim Pembinaan JF, lalu kirim ulang. Laporan akan kembali
+          menunggu review.
+        </p>
+        <form
+          v-for="item in perbaikan"
+          :key="item.tahun"
+          class="ak-form ak-ulang-form"
+          :data-form="`kirim-ulang-${item.tahun}`"
+          @submit.prevent="kirimUlang(item.tahun)"
+        >
+          <h3 class="ak-label">Laporan Tahun {{ item.tahun }}</h3>
+          <AppAlert type="warning">
+            <strong>Catatan Tim Pembinaan JF:</strong> {{ item.reviewCatatan }}
+          </AppAlert>
+          <FormField
+            :id="`ak-ulang-bukti-${item.tahun}`"
+            v-slot="{ aria }"
+            label="Bukti baru (PDF)"
+            required
+            :error="ulangErrors[item.tahun]?.bukti?.[0]"
+          >
+            <input
+              :id="`ak-ulang-bukti-${item.tahun}`"
+              v-bind="aria"
+              type="file"
+              accept="application/pdf,.pdf"
+              class="slot-file"
+              required
+              @change="
+                ulangForm(item.tahun).file = ($event.target as HTMLInputElement).files?.[0] ?? null
+              "
+            />
+            <span class="field-hint">Format PDF, maksimal {{ data.maxMb }} MB.</span>
+          </FormField>
+          <FormField
+            :id="`ak-ulang-catatan-${item.tahun}`"
+            v-slot="{ aria }"
+            label="Catatan (opsional)"
+            :error="ulangErrors[item.tahun]?.catatan?.[0]"
+          >
+            <textarea
+              :id="`ak-ulang-catatan-${item.tahun}`"
+              v-model="ulangForm(item.tahun).catatan"
+              v-bind="aria"
+              rows="3"
+              maxlength="1000"
+            ></textarea>
+          </FormField>
+          <button
+            type="submit"
+            class="btn btn--primary"
+            data-action="kirim-ulang"
+            :disabled="resending !== null"
+            :aria-busy="resending === item.tahun"
+          >
+            <AppIcon name="send" /> Kirim Ulang Laporan {{ item.tahun }}
+          </button>
+        </form>
+      </section>
+
       <section class="dash-card ak-card" data-section="riwayat-laporan">
         <h2 class="ak-heading">Riwayat Laporan</h2>
         <div v-if="data.riwayat.length" class="table-wrap">
@@ -243,7 +376,12 @@ function messageOf(reason: unknown): string {
                 </td>
                 <td>{{ formatAngkaKredit(item.angkaKredit) }}</td>
                 <td>{{ tanggal(item.submittedAt) }}</td>
-                <td><span class="status-badge" data-status="selesai">Terkirim</span></td>
+                <td>
+                  <span class="status-badge" :data-status="STATUS_COLOR[item.status]">
+                    {{ item.statusLabel }}
+                  </span>
+                  <p v-if="item.reviewCatatan" class="ak-review-note">{{ item.reviewCatatan }}</p>
+                </td>
                 <td>
                   <a
                     class="btn btn--ghost btn--sm"
@@ -372,6 +510,20 @@ function messageOf(reason: unknown): string {
 }
 .ak-card .table-wrap {
   width: 100%;
+}
+.ak-ulang {
+  margin-bottom: var(--sp-6);
+}
+.ak-ulang-form + .ak-ulang-form {
+  padding-top: var(--sp-4);
+  border-top: 1px solid var(--c-border);
+}
+.ak-review-note {
+  max-width: 280px;
+  margin-top: var(--sp-1);
+  font-size: var(--fs-xs);
+  color: var(--c-text-muted);
+  white-space: normal;
 }
 @media (max-width: 900px) {
   .ak-grid {

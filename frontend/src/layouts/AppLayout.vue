@@ -86,6 +86,11 @@ watch(
   { immediate: true },
 );
 
+/** Tim JF is "Admin JF" in the header only; roleLabel stays elsewhere. */
+const badgeLabel = computed(() =>
+  auth.user?.role === 'tim_jf' ? 'Admin JF' : (auth.user?.roleLabel ?? ''),
+);
+
 /** These dashboards have sections over the full width. */
 const flush = computed(() => route.name === 'dashboard' && auth.user?.role !== 'admin_satker');
 
@@ -189,9 +194,7 @@ async function logout() {
             <summary class="profile-btn" :aria-label="`Profil ${auth.user.name}`">
               <span class="profile-avatar"><AppIcon name="user" /></span>
               <span class="profile-name">{{ auth.user.name }}</span>
-              <span class="level-badge" :data-level="auth.user.role">{{
-                auth.user.roleLabel
-              }}</span>
+              <span class="level-badge" :data-level="auth.user.role">{{ badgeLabel }}</span>
             </summary>
             <div class="nav-dropdown-panel">
               <div class="profile-panel-name">{{ auth.user.name }}</div>

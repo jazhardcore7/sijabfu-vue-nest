@@ -7,18 +7,21 @@ import {
   type PegawaiDashboard,
   type SatkerDashboard,
   type StaffDashboard,
+  type TimJfDashboard,
 } from './dashboard.service';
 
 @Controller('dashboard')
 export class DashboardController {
   constructor(private readonly dashboard: DashboardService) {}
 
-  /** `type` tells the shape. `page` is for the proposal table of staff. */
+  /** `type` tells the shape. `page` is for the proposal table of a Super Admin, `jf` for Tim JF. */
   @Get()
   show(
     @CurrentUser() user: User,
     @Query('page') page?: unknown,
-  ): Promise<PegawaiDashboard | SatkerDashboard | StaffDashboard> {
+    @Query('jf') jf?: unknown,
+  ): Promise<PegawaiDashboard | SatkerDashboard | StaffDashboard | TimJfDashboard> {
+    if (user.role === 'tim_jf') return this.dashboard.timJf({ jf });
     if (isStaff(user.role)) return this.dashboard.staff(user, page);
     return user.role === 'admin_satker'
       ? this.dashboard.adminSatker(user)

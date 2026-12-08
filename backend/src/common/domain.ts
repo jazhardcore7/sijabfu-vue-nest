@@ -52,6 +52,14 @@ export const BERKAS_MAX_MB = 5;
 /** Proof of the yearly angka kredit report (Pelaporan Angka Kredit). */
 export const LAPORAN_AK_MAX_MB = 5;
 
+/** Review of a yearly report by Tim Pembinaan JF. `terkirim` waits for the review. */
+export const LAPORAN_AK_STATUS_LABELS = {
+  terkirim: 'Menunggu Review',
+  diterima: 'Diterima',
+  perbaikan: 'Perlu Perbaikan',
+} as const;
+export type LaporanAkStatus = keyof typeof LAPORAN_AK_STATUS_LABELS;
+
 /** FR-PU-2 */
 export const JABATAN_FUNGSIONAL: readonly string[] = [
   'Analis Anggaran',

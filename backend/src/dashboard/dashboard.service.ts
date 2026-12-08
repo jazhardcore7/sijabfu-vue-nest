@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import {
+  JABATAN_FUNGSIONAL,
   JENIS_USULAN,
   PROVINSI,
   ROLE_LABELS,
@@ -17,7 +18,14 @@ import {
   type NotificationItem,
 } from '../notifications/notifications.service';
 import { PrismaService } from '../prisma/prisma.service';
-import { UsulanListService, type UsulanList } from '../usulan/usulan-list.service';
+import {
+  jfFilter,
+  persen,
+  satkerOf,
+  submittedWhere,
+  TabulasiService,
+} from '../tabulasi/tabulasi.service';
+import { UsulanListService, type ListQuery, type UsulanList } from '../usulan/usulan-list.service';
 import { PROGRESS, stagesAt, type TrackerDetail } from '../usulan/usulan-tracker.service';
 
 /** One bar of a chart. `key` is there when the bar has a fixed colour or meaning. */
@@ -83,6 +91,46 @@ export interface StaffDashboard {
   } | null;
 }
 
+/** The Tim JF dashboard. Every card but `pengguna` follows the JF filter. */
+export interface TimJfDashboard {
+  type: 'tim_jf';
+  /** Null for every JF. */
+  jf: string | null;
+  jfOptions: readonly string[];
+  ringkasan: { total: number; selesai: number; persenSelesai: number; perStatus: ChartBar[] };
+  /** The satkers with the most proposals, by the current satker of the proposed pegawai. */
+  tracking: { satker: string; selesai: number; total: number; persen: number }[];
+  /** Verifikasi and perbaikan, waiting longest first. */
+  perluPerhatian: {
+    total: number;
+    items: {
+      id: number;
+      namaLengkap: string;
+      satker: string;
+      statusKey: StatusKey;
+      statusLabel: string;
+      /** When the proposal entered this status. */
+      sejak: Date;
+      hari: number;
+    }[];
+  };
+  /** Proposals sent per month, the last 12 months in Asia/Jakarta. */
+  tren: ChartBar[];
+  /** Active accounts per role. */
+  pengguna: ChartBar[];
+}
+
+/** Role names of the Tim JF dashboard; ROLE_LABELS stays for other places. */
+const PENGGUNA_LABELS: Record<Role, string> = {
+  pegawai: 'Pegawai',
+  admin_satker: 'Admin Provinsi',
+  tim_jf: 'Admin JF',
+  super_admin: 'Super Admin',
+};
+
+const TRACKING = 5;
+const PERLU_PERHATIAN = 4;
+const DAY_MS = 86_400_000;
 const LATEST_NOTIFICATIONS = 5;
 const LATEST_ACTIVITY = 5;
 const IN_PROCESS = 10;
@@ -96,6 +144,7 @@ export class DashboardService {
     private readonly prisma: PrismaService,
     private readonly notifications: NotificationsService,
     private readonly usulanList: UsulanListService,
+    private readonly tabulasi: TabulasiService,
   ) {}
 
   /** FR-DASH-3 */
@@ -204,6 +253,74 @@ export class DashboardService {
     };
   }
 
+  /** Tim Pembinaan JF. `jf`: one of JABATAN_FUNGSIONAL, otherwise every JF. */
+  async timJf(query: ListQuery, now = new Date()): Promise<TimJfDashboard> {
+    const jf = jfFilter(query);
+    const where = submittedWhere(jf);
+
+    const perStatus = await this.perStatus(where);
+    const total = perStatus.reduce((sum, { value }) => sum + value, 0);
+    const selesai = perStatus.find((bar) => bar.key === 'selesai')!.value;
+
+    const tracking = (await this.tabulasi.rekap(where))
+      .map(({ row }) => row)
+      .sort((a, b) => b.total - a.total || a.satker.localeCompare(b.satker))
+      .slice(0, TRACKING)
+      .map((row) => ({
+        satker: row.satker,
+        selesai: row.counts.selesai,
+        total: row.total,
+        persen: row.persenSelesai,
+      }));
+
+    const tertunda = await this.prisma.usulan.findMany({
+      where: { ...where, statusKey: { in: ['verifikasi', 'perbaikan'] satisfies StatusKey[] } },
+      include: {
+        user: {
+          select: { satkerTipe: true, satkerKode: true, provinsiKode: true, unitKerja: true },
+        },
+        // Every status change is logged, so the latest log is the one into this status
+        statusLogs: { orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], take: 1 },
+      },
+    });
+    const items = tertunda
+      .map((row) => {
+        const sejak = row.statusLogs[0]?.createdAt ?? row.submittedAt ?? row.createdAt;
+        return {
+          id: row.id,
+          namaLengkap: row.namaLengkap,
+          satker: satkerOf(row.user).label,
+          statusKey: row.statusKey as StatusKey,
+          statusLabel: statusLabel(row.statusKey),
+          sejak,
+          hari: Math.max(0, Math.floor((now.getTime() - sejak.getTime()) / DAY_MS)),
+        };
+      })
+      .sort((a, b) => a.sejak.getTime() - b.sejak.getTime() || a.id - b.id);
+
+    const roles = await this.prisma.user.groupBy({
+      by: ['role'],
+      where: { isActive: true },
+      _count: true,
+    });
+    const perRole = new Map(roles.map((g) => [g.role, g._count]));
+
+    return {
+      type: 'tim_jf',
+      jf,
+      jfOptions: JABATAN_FUNGSIONAL,
+      ringkasan: { total, selesai, persenSelesai: persen(selesai, total), perStatus },
+      tracking,
+      perluPerhatian: { total: items.length, items: items.slice(0, PERLU_PERHATIAN) },
+      tren: await this.perBulan(where, now),
+      pengguna: (Object.keys(PENGGUNA_LABELS) as Role[]).map((role) => ({
+        key: role,
+        label: PENGGUNA_LABELS[role],
+        value: perRole.get(role) ?? 0,
+      })),
+    };
+  }
+
   private async perStatus(where: Prisma.UsulanWhereInput): Promise<ChartBar[]> {
     const groups = await this.prisma.usulan.groupBy({
       by: ['statusKey'],
@@ -224,14 +341,18 @@ export class DashboardService {
   }
 
   /** The last 12 months in Asia/Jakarta, this one included, by `submittedAt`. */
-  private async perBulan(): Promise<ChartBar[]> {
-    const now = new Date(Date.now() + WIB_OFFSET_MS);
+  private async perBulan(
+    where: Prisma.UsulanWhereInput = {},
+    at = new Date(Date.now()),
+  ): Promise<ChartBar[]> {
+    const now = new Date(at.getTime() + WIB_OFFSET_MS);
     const months = Array.from(
       { length: 12 },
       (_, i) => new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 11 + i)),
     );
     const rows = await this.prisma.usulan.findMany({
       where: {
+        ...where,
         statusKey: { not: null },
         submittedAt: { gte: new Date(months[0].getTime() - WIB_OFFSET_MS) },
       },

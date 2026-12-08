@@ -7,14 +7,24 @@ import { ACTORS, fakeApi, openApp, type FakeResponse } from '../test/app';
 enableAutoUnmount(afterEach);
 afterEach(() => vi.unstubAllGlobals());
 
-const laporan = (tahun: number): LaporanAngkaKredit => ({
+const laporan = (tahun: number, part: Partial<LaporanAngkaKredit> = {}): LaporanAngkaKredit => ({
   tahun,
   angkaKredit: 50.25,
   buktiName: `bukti-${tahun}.pdf`,
   catatan: null,
   status: 'terkirim',
+  statusLabel: 'Menunggu Review',
   submittedAt: `${tahun}-11-10T02:00:00.000Z`,
+  reviewCatatan: null,
+  reviewedAt: null,
+  ...part,
 });
+const PERBAIKAN = {
+  status: 'perbaikan',
+  statusLabel: 'Perlu Perbaikan',
+  reviewCatatan: 'Bukti buram',
+  reviewedAt: '2026-12-01T07:00:00.000Z',
+} as const;
 
 const data = (part: Partial<AngkaKreditData> = {}): AngkaKreditData => ({
   angkaKredit: { nilai: 62.5, syncedAt: '2026-12-02T00:00:00.000Z' },
@@ -131,12 +141,76 @@ describe('Pelaporan Angka Kredit', () => {
     );
     expect(wrapper.find('[data-form="laporan-angka-kredit"]').exists()).toBe(false);
     const sentCard = wrapper.get('[data-state="terkirim"]');
-    expect(sentCard.text()).toContain('Terkirim');
+    // Waits for the review of Tim JF (stage 2A)
+    expect(sentCard.get('[data-review-status]').text()).toBe('Menunggu Review');
     expect(sentCard.text()).toContain('bukti-2026.pdf');
     expect(sentCard.findAll('a').map((a) => a.attributes('href'))).toEqual([
       '/api/angka-kredit/laporan/2026/bukti?mode=preview',
       '/api/angka-kredit/laporan/2026/bukti?mode=download',
     ]);
+  });
+
+  it('shows the review status and the note of Tim JF', async () => {
+    const { wrapper } = await open(ACTORS.pegawai_pusat, {
+      'GET /api/angka-kredit': () => ({
+        body: data({
+          laporanTahunIni: laporan(2026, { status: 'diterima', statusLabel: 'Diterima' }),
+          riwayat: [
+            laporan(2026, { status: 'diterima', statusLabel: 'Diterima' }),
+            laporan(2025, PERBAIKAN),
+          ],
+        }),
+      }),
+    });
+    const card = wrapper.get('[data-state="diterima"]');
+    expect(card.get('[data-review-status]').text()).toBe('Diterima');
+    expect(card.find('[data-section="review-catatan"]').exists()).toBe(false);
+    expect(wrapper.get('[data-tahun="2026"]').text()).toContain('Diterima');
+    const lalu = wrapper.get('[data-tahun="2025"]');
+    expect(lalu.text()).toContain('Perlu Perbaikan');
+    expect(lalu.text()).toContain('Bukti buram');
+  });
+
+  it('sends a report marked Perlu Perbaikan again with a new proof', async () => {
+    let resent = false;
+    const { wrapper, posts } = await open(ACTORS.pegawai_daerah, {
+      'GET /api/angka-kredit': () => {
+        const current = resent ? laporan(2026) : laporan(2026, PERBAIKAN);
+        return { body: data({ laporanTahunIni: current, riwayat: [current, laporan(2025)] }) };
+      },
+      'POST /api/angka-kredit/laporan/2026/kirim-ulang': () => {
+        resent = true;
+        return { body: { message: 'Laporan angka kredit tahun 2026 berhasil dikirim ulang.' } };
+      },
+    });
+    const card = wrapper.get('[data-state="perbaikan"]');
+    expect(card.get('[data-review-status]').text()).toBe('Perlu Perbaikan');
+    expect(card.get('[data-section="review-catatan"]').text()).toContain('Bukti buram');
+
+    const form = wrapper.get('[data-form="kirim-ulang-2026"]');
+    expect(wrapper.findAll('[data-section="laporan-perbaikan"] form')).toHaveLength(1);
+    const input = form.get<HTMLInputElement>('#ak-ulang-bukti-2026');
+    const file = new File(['%PDF-1.4'], 'bukti-baru.pdf', { type: 'application/pdf' });
+    Object.defineProperty(input.element, 'files', { value: [file], configurable: true });
+    await input.trigger('change');
+    await form.get('#ak-ulang-catatan-2026').setValue('Sudah diperbaiki');
+    await form.trigger('submit');
+    await flushPromises();
+
+    const [post] = posts();
+    expect(post.url).toBe('/api/angka-kredit/laporan/2026/kirim-ulang');
+    const body = post.body as FormData;
+    expect([(body.get('bukti') as File).name, body.get('catatan')]).toEqual([
+      'bukti-baru.pdf',
+      'Sudah diperbaiki',
+    ]);
+    expect(wrapper.get('[data-section="ak-notice"]').text()).toBe(
+      'Laporan angka kredit tahun 2026 berhasil dikirim ulang.',
+    );
+    expect(wrapper.find('[data-section="laporan-perbaikan"]').exists()).toBe(false);
+    expect(wrapper.get('[data-state="terkirim"] [data-review-status]').text()).toBe(
+      'Menunggu Review',
+    );
   });
 
   it('shows the field error of the server at the file', async () => {

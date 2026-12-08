@@ -35,8 +35,8 @@ describe('Seed data (PRD 6.3)', () => {
     prisma = app.get(PrismaService);
     await seed(prisma);
     users = await prisma.user.findMany();
-    // One password hash for all, but files, logs and notifications for 18 proposals
-  }, 60_000);
+    // One password hash for all, but files, logs and notifications for 50 proposals
+  }, 120_000);
   afterEach(() => {
     process.env.NODE_ENV = 'test';
   });
@@ -123,12 +123,13 @@ describe('Seed data (PRD 6.3)', () => {
     }
   });
 
-  it('gives the pegawai 18 proposals over every status, with lawful histories', async () => {
+  it('gives the pegawai 50 proposals over every status, with lawful histories', async () => {
     const usulan = await prisma.usulan.findMany({
       include: { berkas: true, statusLogs: { orderBy: { id: 'asc' } } },
       orderBy: { id: 'asc' },
     });
-    expect(usulan).toHaveLength(18);
+    // 18 of stage 1 and 32 finished ones of the last 12 months (stage 2A)
+    expect(usulan).toHaveLength(50);
     const perStatus: Record<string, number> = {};
     for (const { statusKey } of usulan) {
       perStatus[statusKey ?? 'draf'] = (perStatus[statusKey ?? 'draf'] ?? 0) + 1;
@@ -139,8 +140,20 @@ describe('Seed data (PRD 6.3)', () => {
       perbaikan: 3,
       disetujui: 3,
       ditetapkan: 2,
-      selesai: 3,
+      selesai: 35,
     });
+
+    // The Tim JF dashboard and Tabulasi: many months, JF and satkers
+    const sent = usulan.filter((u) => u.submittedAt !== null);
+    const months = new Set(
+      sent
+        .filter((u) => u.submittedAt! >= new Date('2026-01-01T00:00:00+07:00'))
+        .map((u) => new Date(u.submittedAt!.getTime() + 7 * 3_600_000).getUTCMonth()),
+    );
+    expect(months.size).toBe(12);
+    expect(new Set(sent.map((u) => u.jabatanFungsional)).size).toBeGreaterThanOrEqual(7);
+    const satkers = new Set(sent.map((u) => users.find((p) => p.id === u.userId)!.satkerKode));
+    expect(satkers.size).toBeGreaterThanOrEqual(10);
 
     for (const item of usulan) {
       const pegawai = users.find((u) => u.id === item.userId)!;
@@ -201,7 +214,7 @@ describe('Seed data (PRD 6.3)', () => {
     ]);
   });
 
-  it('gives angka kredit to 18 pegawai and a report of this year to 10, not Andi', async () => {
+  it('gives angka kredit to 18 pegawai and a report of this year to 10, not Andi, reviewed or not', async () => {
     expect(await prisma.angkaKredit.count()).toBe(18);
     const laporan = await prisma.laporanAngkaKredit.findMany({ where: { tahun: 2026 } });
     expect(laporan).toHaveLength(10);
@@ -211,7 +224,30 @@ describe('Seed data (PRD 6.3)', () => {
     }
     // The dashboard banner is for the current year: the dummy reports are of 2026
     expect(tahunBerjalan(new Date('2026-12-08T00:00:00Z'))).toBe(2026);
-    expect(await prisma.notification.count({ where: { userId: byNip(ANDI_NIP).id } })).toBe(1);
+    const reviews = await prisma.laporanAngkaKredit.groupBy({
+      by: ['tahun', 'status'],
+      _count: true,
+      orderBy: [{ tahun: 'asc' }, { status: 'asc' }],
+    });
+    expect(reviews.map((r) => [r.tahun, r.status, r._count])).toEqual([
+      [2025, 'diterima', 12],
+      [2025, 'perbaikan', 2],
+      [2025, 'terkirim', 1],
+      [2026, 'diterima', 4],
+      [2026, 'perbaikan', 2],
+      [2026, 'terkirim', 4],
+    ]);
+    const timJf = byNip(DEMO_ACCOUNTS[0].nip);
+    for (const row of await prisma.laporanAngkaKredit.findMany()) {
+      const reviewed = row.status !== 'terkirim';
+      expect([row.reviewedById, row.reviewedAt !== null]).toEqual(
+        reviewed ? [timJf.id, true] : [null, false],
+      );
+      expect(row.reviewCatatan !== null).toBe(row.status === 'perbaikan');
+    }
+    // Andi: one for the proposal, one for the review of the 2025 report (perbaikan)
+    const andi = await prisma.notification.findMany({ where: { userId: byNip(ANDI_NIP).id } });
+    expect(andi.map((n) => n.event).sort()).toEqual(['decide', 'laporanPerbaikan']);
   });
 
   it('can run again without duplicates or changed passwords', async () => {
@@ -228,8 +264,8 @@ describe('Seed data (PRD 6.3)', () => {
     await seed(prisma);
     expect(await prisma.user.findMany()).toEqual(before);
     expect(await counts()).toEqual(first);
-    expect(first[0]).toBe(18);
-  }, 30_000);
+    expect(first[0]).toBe(50);
+  }, 60_000);
 
   it('FR-AUTH-1 every seeded account signs in through the fake SSO', async () => {
     for (const user of await prisma.user.findMany()) {
