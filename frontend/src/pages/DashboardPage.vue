@@ -8,11 +8,9 @@ import DashboardSatker from '../components/DashboardSatker.vue';
 import DashboardStaff from '../components/DashboardStaff.vue';
 import DashboardTimJf from '../components/DashboardTimJf.vue';
 import PageState from '../components/PageState.vue';
-import { useAuthStore } from '../stores/auth';
 import { useFlashStore } from '../stores/flash';
 
 /** One address for every role; the server decides which dashboard it is. */
-const auth = useAuthStore();
 const notice = useFlashStore().take();
 const { data, error, load } = usePageData<DashboardData>(useListPath('dashboard'));
 const hasMessage = computed(() => notice !== null || error.value !== null || !data.value);
@@ -20,11 +18,7 @@ const hasMessage = computed(() => notice !== null || error.value !== null || !da
 
 <template>
   <div>
-    <div
-      v-if="hasMessage"
-      class="stack dash-messages"
-      :class="{ 'dash-wrap': auth.user?.role !== 'admin_satker' }"
-    >
+    <div v-if="hasMessage" class="stack dash-messages dash-wrap">
       <AppAlert v-if="notice" :type="notice.type">{{ notice.message }}</AppAlert>
       <PageState :error="error" :loading="!data" @retry="load" />
     </div>

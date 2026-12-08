@@ -1,4 +1,3 @@
-import type { NotificationItem } from '../stores/notifications';
 import type { AngkaKreditNilai } from './angka-kredit';
 import type { PageMeta, UsulanListItem } from './staff';
 import type { StatusKey, TrackerData } from './usulan';
@@ -30,22 +29,46 @@ export interface PegawaiDashboardData {
   laporan: { tahun: number; terkirim: boolean };
 }
 
+/** Status of a pegawai on the Admin Provinsi dashboard: the latest proposal, or none. */
+export type PegawaiWilayahStatus = StatusKey | 'draf' | 'belum';
+
+/** Admin Provinsi: the whole province, filtered by the `jf` query (stage 2B). */
 export interface SatkerDashboardData {
   type: 'admin_satker';
-  satkerLabel: string;
-  provinsi: string | null;
-  total: number;
-  draf: number;
-  perStatus: ChartBar[];
-  dalamProses: {
-    id: number;
-    namaLengkap: string;
-    nip: string;
-    jenisUsulan: string;
-    statusKey: StatusKey | null;
-    statusLabel: string;
-  }[];
-  notifications: NotificationItem[];
+  /** Null when the Admin has no province. */
+  provinsi: { kode: string; nama: string } | null;
+  unitKerja: string | null;
+  jf: string | null;
+  jfOptions: string[];
+  ringkasan: TimJfDashboardData['ringkasan'];
+  /** Waiting for Tim JF, oldest first; at most 5 items. */
+  antrean: {
+    total: number;
+    items: {
+      jenis: 'usulan' | 'angka_kredit';
+      id: number;
+      nama: string;
+      satker: string;
+      label: string;
+      sejak: string;
+      hari: number;
+      /** A proposal opens in Pelacakan only when this Admin submitted it. */
+      bisaDibuka: boolean;
+    }[];
+  };
+  tracking: TimJfDashboardData['tracking'];
+  /** Pegawai in scope by name; at most 5 items. */
+  pegawai: {
+    total: number;
+    items: {
+      id: number;
+      nama: string;
+      jabatan: string | null;
+      status: { key: PegawaiWilayahStatus; label: string };
+      belumLaporAk: boolean;
+      bisaDiajukan: boolean;
+    }[];
+  };
 }
 
 export interface SsoSyncSummary {

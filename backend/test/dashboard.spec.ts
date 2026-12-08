@@ -153,57 +153,226 @@ describe('Dashboard', () => {
     });
   });
 
-  describe('Admin Satker', () => {
-    it('FR-SATKER-5, FR-SATKER-15 shows only what this Admin submitted', async () => {
-      const admin = await createUser(app, ACTORS.admin_satker);
-      const otherAdmin = await createUser(app, ACTORS.admin_satker);
-      const daerah = (name: string) => createUser(app, { ...ACTORS.pegawai_daerah, name });
-      const own = { submittedById: admin.id };
-      await createUsulan(app, await daerah('Milik 1'), 'verifikasi', own);
-      await createUsulan(app, await daerah('Milik 2'), 'perbaikan', own);
-      await createUsulan(app, await daerah('Milik 3'), 'selesai', own);
-      await createUsulan(app, await daerah('Draf'), null, own);
-      const foreign = await daerah('Admin Lain');
-      await createUsulan(app, foreign, 'verifikasi', { submittedById: otherAdmin.id });
-      await createUsulan(app, await daerah('Mandiri'), 'verifikasi');
+  describe('Admin Satker (Admin Provinsi, stage 2B)', () => {
+    const KALBAR = (prov: string) =>
+      ({
+        role: 'pegawai',
+        satkerTipe: 'provinsi',
+        satkerKode: `${prov}00`,
+        provinsiKode: prov,
+      }) as const;
+    const PONTIANAK = (prov: string) =>
+      ({
+        role: 'pegawai',
+        satkerTipe: 'kabkota',
+        satkerKode: `${prov}71`,
+        provinsiKode: prov,
+      }) as const;
+    const now = new Date('2026-12-08T03:00:00Z');
+    beforeEach(async () => {
+      await prisma.laporanAngkaKredit.deleteMany();
+    });
 
-      const data = await open<SatkerDashboard>(admin);
+    /** A province of its own per test: users stay between tests. */
+    async function kalbar(prov = '61') {
+      const admin = await createUser(app, {
+        ...ACTORS.admin_satker,
+        satkerKode: `${prov}00`,
+        provinsiKode: prov,
+        unitKerja: 'BPS Provinsi Kalimantan Barat',
+      });
+      const otherAdmin = await createUser(app, { ...ACTORS.admin_satker, provinsiKode: prov });
+      const statistisi = 'Statistisi Ahli Muda';
+      const ani = await createUser(app, {
+        ...KALBAR(prov),
+        name: 'Ani',
+        jabatan: statistisi,
+        unitKerja: 'BPS Provinsi Kalimantan Barat',
+      });
+      const budi = await createUser(app, {
+        ...PONTIANAK(prov),
+        name: 'Budi',
+        jabatan: 'Pranata Komputer Ahli Pertama',
+        unitKerja: 'BPS Kota Pontianak',
+      });
+      const pontianak = (name: string) =>
+        createUser(app, {
+          ...PONTIANAK(prov),
+          name,
+          jabatan: statistisi,
+          unitKerja: 'BPS Kota Pontianak',
+        });
+      const cici = await pontianak('Cici');
+      const dedi = await pontianak('Dedi');
+      const eka = await pontianak('Eka');
+      await pontianak('Fani');
+      const own = { submittedById: admin.id };
+
+      await createUsulan(app, ani, 'selesai', {
+        ...own,
+        submittedAt: new Date('2026-03-01T03:00:00Z'),
+      });
+      const aniAktif = await createUsulan(app, ani, 'verifikasi', {
+        ...own,
+        submittedAt: new Date('2026-10-01T03:00:00Z'),
+      });
+      // Sent again after perbaikan on 1 December
+      await prisma.usulanStatusLog.create({
+        data: {
+          usulanId: aniAktif.id,
+          actorId: admin.id,
+          fromStatus: 'perbaikan',
+          toStatus: 'verifikasi',
+          createdAt: new Date('2026-12-01T03:00:00Z'),
+        },
+      });
+      const budiUsulan = await createUsulan(app, budi, 'verifikasi', {
+        submittedById: otherAdmin.id,
+        jabatanFungsional: 'Pranata Komputer',
+        jenisUsulan: 'Uji Kompetensi Kenaikan Jenjang',
+        submittedAt: new Date('2026-11-20T03:00:00Z'),
+      });
+      await createUsulan(app, cici, 'perbaikan', { ...own, submittedAt: new Date() });
+      await createUsulan(app, dedi, null, own);
+      await createUsulan(app, eka, 'selesai', {
+        ...own,
+        submittedAt: new Date('2026-05-01T03:00:00Z'),
+      });
+      // Out of the province
+      await createUsulan(app, await createUser(app, ACTORS.pegawai_pusat), 'verifikasi', {
+        submittedAt: new Date(),
+      });
+      await createUsulan(app, await createUser(app, ACTORS.pegawai_daerah), 'verifikasi', {
+        submittedAt: new Date(),
+      });
+
+      const laporan = (user: User, status: string, submittedAt: string) =>
+        prisma.laporanAngkaKredit.create({
+          data: {
+            userId: user.id,
+            tahun: 2026,
+            angkaKredit: 50,
+            buktiPath: 'angka-kredit/uji.pdf',
+            buktiName: 'bukti.pdf',
+            buktiSize: 14,
+            status,
+            submittedAt: new Date(submittedAt),
+          },
+        });
+      const ciciLaporan = await laporan(cici, 'terkirim', '2026-11-01T03:00:00Z');
+      await laporan(ani, 'diterima', '2026-10-01T03:00:00Z');
+      await laporan(
+        await createUser(app, ACTORS.pegawai_pusat),
+        'terkirim',
+        '2026-10-01T03:00:00Z',
+      );
+      return { admin, aniAktif, budiUsulan, ciciLaporan };
+    }
+
+    it('FR-SATKER-5, FR-SATKER-15 counts the whole province, whoever submitted', async () => {
+      const { admin, aniAktif, budiUsulan, ciciLaporan } = await kalbar();
+      const data = await app.get(DashboardService).adminSatker(admin, {}, now);
       expect(data).toMatchObject({
         type: 'admin_satker',
-        satkerLabel: 'Provinsi',
-        provinsi: 'Jawa Barat',
-        total: 3,
-        draf: 1,
-        notifications: [],
+        provinsi: { kode: '61', nama: 'Kalimantan Barat' },
+        unitKerja: 'BPS Provinsi Kalimantan Barat',
+        jf: null,
+        ringkasan: { total: 5, selesai: 2, persenSelesai: 40 },
       });
-      expect(values(data.perStatus)).toEqual({
-        Verifikasi: 1,
+      expect(data.jfOptions).toContain('Statistisi');
+      expect(values(data.ringkasan.perStatus)).toEqual({
+        Verifikasi: 2,
         Perbaikan: 1,
         'Disetujui (MS)': 0,
         Ditetapkan: 0,
-        Selesai: 1,
+        Selesai: 2,
       });
-      // Unfinished only, recently updated first
-      expect(data.dalamProses.map((item) => [item.namaLengkap, item.statusLabel])).toEqual([
-        ['Draf', 'Draf'],
-        ['Milik 2', 'Perbaikan'],
-        ['Milik 1', 'Verifikasi'],
+
+      // Waiting at Tim JF, oldest first: a report, then proposals, by the time they entered the status
+      expect(data.antrean.total).toBe(3);
+      expect(
+        data.antrean.items.map(({ jenis, id, nama, satker, label, hari, bisaDibuka }) => [
+          jenis,
+          id,
+          nama,
+          satker,
+          label,
+          hari,
+          bisaDibuka,
+        ]),
+      ).toEqual([
+        ['angka_kredit', ciciLaporan.id, 'Cici', 'BPS Kota Pontianak', 'Angka Kredit', 37, true],
+        ['usulan', budiUsulan.id, 'Budi', 'BPS Kota Pontianak', 'Usulan UKOM', 18, false],
+        ['usulan', aniAktif.id, 'Ani', 'BPS Provinsi Kalimantan Barat', 'Inpassing', 7, true],
+      ]);
+
+      expect(data.tracking).toEqual([
+        { satker: 'BPS Kota Pontianak', selesai: 1, total: 3, persen: 33 },
+        { satker: 'BPS Provinsi Kalimantan Barat', selesai: 1, total: 2, persen: 50 },
+      ]);
+
+      // Pegawai in scope by name, at most 5
+      expect(data.pegawai.total).toBe(6);
+      expect(
+        data.pegawai.items.map(({ nama, status, belumLaporAk, bisaDiajukan }) => [
+          nama,
+          status.key,
+          status.label,
+          belumLaporAk,
+          bisaDiajukan,
+        ]),
+      ).toEqual([
+        ['Ani', 'verifikasi', 'Proses Verifikasi', false, false],
+        ['Budi', 'verifikasi', 'Proses Verifikasi', true, false],
+        ['Cici', 'perbaikan', 'Perbaikan', false, false],
+        ['Dedi', 'draf', 'Draf', true, false],
+        ['Eka', 'selesai', 'Selesai', true, true],
       ]);
     });
 
-    it('FR-SATKER-5 lists at most 10 unfinished proposals and tells that the province is empty', async () => {
+    it('FR-SATKER-5 follows the JF filter on every card', async () => {
+      const { admin, aniAktif, ciciLaporan } = await kalbar('62');
+      const data = await app.get(DashboardService).adminSatker(admin, { jf: 'Statistisi' }, now);
+      expect(data.jf).toBe('Statistisi');
+      expect(data.ringkasan).toMatchObject({ total: 4, selesai: 2, persenSelesai: 50 });
+      expect(data.antrean.items.map((item) => item.id)).toEqual([ciciLaporan.id, aniAktif.id]);
+      expect(data.tracking.map((row) => [row.satker, row.total])).toEqual([
+        ['BPS Kota Pontianak', 2],
+        ['BPS Provinsi Kalimantan Barat', 2],
+      ]);
+      expect(data.pegawai.total).toBe(5);
+      expect(data.pegawai.items.map((p) => [p.nama, p.status.label, p.bisaDiajukan])).toEqual([
+        ['Ani', 'Proses Verifikasi', false],
+        ['Cici', 'Perbaikan', false],
+        ['Dedi', 'Draf', false],
+        ['Eka', 'Selesai', true],
+        ['Fani', 'Belum mengusulkan', true],
+      ]);
+
+      // Through the API, with the JF of the query
+      const viaApi = await open<SatkerDashboard>(admin, '?jf=Statistisi');
+      expect([viaApi.type, viaApi.jf, viaApi.ringkasan.total]).toEqual([
+        'admin_satker',
+        'Statistisi',
+        4,
+      ]);
+    });
+
+    it('FR-SATKER-5 shows nothing when the Admin has no province', async () => {
+      await kalbar('63');
       const admin = await createUser(app, {
         ...ACTORS.admin_satker,
         satkerTipe: null,
         provinsiKode: null,
       });
-      for (let i = 0; i < 11; i++) {
-        const pegawai = await createUser(app, ACTORS.pegawai_daerah);
-        await createUsulan(app, pegawai, 'verifikasi', { submittedById: admin.id });
-      }
       const data = await open<SatkerDashboard>(admin);
-      expect(data).toMatchObject({ total: 11, provinsi: null, satkerLabel: 'Belum diisi' });
-      expect(data.dalamProses).toHaveLength(10);
+      expect(data).toMatchObject({
+        provinsi: null,
+        ringkasan: { total: 0, selesai: 0, persenSelesai: 0 },
+        antrean: { total: 0, items: [] },
+        tracking: [],
+        pegawai: { total: 0, items: [] },
+      });
     });
   });
 

@@ -178,6 +178,29 @@ export const routes: RouteRecordRaw[] = [
         LaporanAngkaKreditDetailPage,
       ),
       page('tabulasi', 'tabulasi', 'Tabulasi', STAFF, undefined, TabulasiPage),
+      // The same pages, read-only, for the pegawai in the province of an Admin Provinsi
+      {
+        path: 'satker/angka-kredit',
+        name: 'satker.angka-kredit.index',
+        component: LaporanAngkaKreditPage,
+        props: { satker: true },
+        meta: {
+          title: portal('Pelaporan Angka Kredit'),
+          breadcrumb: 'Pelaporan Angka Kredit',
+          roles: ADMIN_SATKER,
+        },
+      },
+      {
+        path: 'satker/angka-kredit/:id',
+        name: 'satker.angka-kredit.show',
+        component: LaporanAngkaKreditDetailPage,
+        props: { satker: true },
+        meta: {
+          title: portal('Detail Laporan Angka Kredit'),
+          breadcrumb: 'Pelaporan Angka Kredit',
+          roles: ADMIN_SATKER,
+        },
+      },
       page('regulasi', 'regulasi', 'Regulasi', undefined, undefined, RegulasiPage),
       page(
         'admin/regulasi',

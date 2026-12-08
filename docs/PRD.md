@@ -108,10 +108,10 @@ Environment variables (`backend/.env.example`, no real secrets):
 
 | Feature | Pegawai Pusat | Pegawai Daerah / no satker | Admin Satker | Tim JF | Super Admin |
 |---|---|---|---|---|---|
-| Dashboard | own | own, no "Ajukan usulan" | own submitted | team-wide | team-wide + SSO card |
+| Dashboard | own | own, no "Ajukan usulan" | own province (read-only) | team-wide | team-wide + SSO card |
 | Pengajuan Usulan | own, one active | 403 (exception FR-SATKER-6) | for pegawai in scope | 403 | 403 |
 | Pelacakan Status | own | own, read-only | own submitted (list and detail) | 403 | 403 |
-| Pelaporan Angka Kredit | own | own | 403 | 403 | 403 |
+| Pelaporan Angka Kredit | own | own | own province, read-only | 403 | 403 |
 | Review laporan angka kredit, Tabulasi | 403 | 403 | 403 | yes | yes |
 | Usulan files | own, unlock rules | own, unlock rules | own submitted, unlock rules | all | all |
 | Verifikasi, Monitoring | 403 | 403 | 403 | yes | yes |
@@ -128,7 +128,7 @@ Guests get 401 from the API and are sent to `/login` by the router. The full rou
 ### 3.3 Sidebar menus (exact labels)
 
 - **Pegawai:** Dashboard, Pengajuan Usulan, Pelacakan Status, Pelaporan Angka Kredit, Regulasi, Tim Kerja, Chat Box. "Pengajuan Usulan" only when the user may submit.
-- **Admin Satker:** Dashboard, Pengajuan Usulan, Pelacakan Status, Regulasi, Tim Kerja, Chat Box.
+- **Admin Satker** (UI revamp, stage 2B): Dashboard, Pengajuan Usulan, Pelacakan Status, Pelaporan Angka Kredit, Regulasi, Chat Box. Tim Kerja has no menu item (the page stays). The header badge reads "Admin Provinsi".
 - **Tim JF** (UI revamp, stage 2A): Dashboard, Monitoring Progress UKOM, Pelaporan Angka Kredit, Tabulasi, Regulasi, Chat Box. Verifikasi has no menu item; it opens from the dashboard (Perlu Perhatian) and from Monitoring. The header badge reads "Admin JF".
 - **Super Admin:** Dashboard, Sinkronisasi Data SSO, Monitoring Progress UKOM, Regulasi, Daftar User. (The server also lets Super Admin use Verifikasi and Messenger.)
 
@@ -198,7 +198,7 @@ Sessions last 120 minutes. The session ID is regenerated on login and destroyed 
 | FR-DASH-4a | **Tim JF** (UI revamp, stage 2A): greeting; JF filter in the address that every card but Pengguna follows; share of proposals selesai and a stacked bar per status; the 5 satkers with the most proposals; Perlu Perhatian (verifikasi and perbaikan, waiting longest first, 4 rows, links to Verifikasi); proposals sent per month for the last 12 months; active accounts per role. Drafts are not counted |
 | FR-DASH-4 | **Super Admin:** link cards (internal, external, other) and quick-access link; proposal table (15 per page) with "Diajukan oleh"; bar charts per status, per `jenisUsulan`, and per month for the last 12 months (by `submittedAt`) |
 | FR-DASH-5 | **Super Admin** also: SSO sync card (last run, counts, error, "Sinkronkan" with confirmation) and users per role |
-| FR-SATKER-5, 15 | **Admin Satker:** scope line; counts per status, total and drafts; chart per status; up to 10 unfinished own proposals; 5 latest notifications; warning if `provinsiKode` is empty. Only `submittedBy` = self |
+| FR-SATKER-5, 15 | **Admin Satker** (UI revamp, stage 2B): the whole province, by the current satker of the proposed pegawai, whoever submitted; read-only. Greeting with the province; JF filter in the address that every card follows; share selesai and flow per status; Antrean Verifikasi (proposals in verifikasi and yearly reports waiting for Tim JF, oldest first, 5 rows; only own submissions open in Pelacakan); tracking per kabupaten/kota; Pegawai di Wilayah (pegawai in scope, latest proposal status, "Belum Lapor AK", "Ajukan Usulan" when allowed). Warning if `provinsiKode` is empty. Editing stays limited to `submittedBy` = self (FR-SATKER-11, 12) |
 | FR-DASH-6 | Light/dark theme on `data-theme`, default from `prefers-color-scheme`, saved in `localStorage` key `sijabfu-theme`, applied before first paint |
 
 Charts are plain CSS bars (no chart library). Alur Layanan is a static six-step page; copy it from `LEGACY/app/Http/Controllers/PortalController.php`. The staff links are in `AdminController.php`.

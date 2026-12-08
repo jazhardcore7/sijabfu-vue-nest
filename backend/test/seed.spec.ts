@@ -136,8 +136,9 @@ describe('Seed data (PRD 6.3)', () => {
     }
     expect(perStatus).toEqual({
       draf: 2,
-      verifikasi: 5,
-      perbaikan: 3,
+      // Stage 2B: Yusuf (now Kota Cirebon) sent his proposal again after perbaikan
+      verifikasi: 6,
+      perbaikan: 2,
       disetujui: 3,
       ditetapkan: 2,
       selesai: 35,
@@ -154,6 +155,14 @@ describe('Seed data (PRD 6.3)', () => {
     expect(new Set(sent.map((u) => u.jabatanFungsional)).size).toBeGreaterThanOrEqual(7);
     const satkers = new Set(sent.map((u) => users.find((p) => p.id === u.userId)!.satkerKode));
     expect(satkers.size).toBeGreaterThanOrEqual(10);
+    // Stage 2B: Jawa Barat has sent proposals in 5 satkers (Kab. Bandung only has a draft)
+    const jabar = new Set(
+      sent
+        .map((u) => users.find((p) => p.id === u.userId)!)
+        .filter((p) => p.provinsiKode === '32')
+        .map((p) => p.satkerKode),
+    );
+    expect([...jabar].sort()).toEqual(['3200', '3201', '3216', '3273', '3274']);
 
     for (const item of usulan) {
       const pegawai = users.find((u) => u.id === item.userId)!;

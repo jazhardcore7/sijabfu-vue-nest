@@ -229,8 +229,8 @@ export const DUMMY_ACCOUNTS: readonly DummyAccount[] = [
   ),
   pegawai(
     ['199112252014032002', 'Rina Marlina, S.Si.', 'rina.marlina@bps.go.id', 'Statistisi Ahli Muda'],
-    'BPS Kota Semarang',
-    '3374',
+    'BPS Kabupaten Bekasi',
+    '3216',
   ),
   pegawai(
     [
@@ -239,8 +239,8 @@ export const DUMMY_ACCOUNTS: readonly DummyAccount[] = [
       'bambang.setiawan@bps.go.id',
       'Statistisi Ahli Muda',
     ],
-    'BPS Provinsi Jawa Timur',
-    '3500',
+    'BPS Kabupaten Bogor',
+    '3201',
   ),
   pegawai(
     [
@@ -259,8 +259,8 @@ export const DUMMY_ACCOUNTS: readonly DummyAccount[] = [
       'yusuf.maulana@bps.go.id',
       'Pranata Komputer Ahli Pertama',
     ],
-    'BPS Kota Yogyakarta',
-    '3471',
+    'BPS Kota Cirebon',
+    '3274',
   ),
   pegawai(
     [
@@ -905,7 +905,7 @@ function usulan(
 
 const wib = (time: string) => `${time}:00+07:00`;
 
-/** 18 proposals of 17 pegawai over every status: 2 draf, 5 verifikasi, 3 perbaikan, 3 disetujui, 2 ditetapkan, 3 selesai. */
+/** 18 proposals of 17 pegawai over every status: 2 draf, 6 verifikasi, 2 perbaikan, 3 disetujui, 2 ditetapkan, 3 selesai. */
 export const USULAN_DUMMY: readonly UsulanSeed[] = [
   {
     ...usulan(BUDI_NIP, KENAIKAN, 'Statistisi', '001/BPS/XI/2026', wib('2026-11-24T13:10'), [
@@ -1035,7 +1035,7 @@ export const USULAN_DUMMY: readonly UsulanSeed[] = [
     '199112252014032002',
     KENAIKAN,
     'Statistisi',
-    'B-029/33000/KP.320/08/2026',
+    'B-029/32000/KP.320/08/2026',
     wib('2026-08-17T09:00'),
     [
       { langkah: 'kirim', at: wib('2026-08-18T08:30') },
@@ -1048,7 +1048,7 @@ export const USULAN_DUMMY: readonly UsulanSeed[] = [
     '198707092010031003',
     KENAIKAN,
     'Statistisi',
-    'B-071/35000/KP.320/10/2026',
+    'B-071/32000/KP.320/10/2026',
     wib('2026-10-12T10:30'),
     [
       { langkah: 'kirim', at: wib('2026-10-13T09:00') },
@@ -1068,7 +1068,7 @@ export const USULAN_DUMMY: readonly UsulanSeed[] = [
     '199306182017011002',
     'Konsultasi JF',
     'Pranata Komputer',
-    'B-018/34000/KP.320/05/2026',
+    'B-018/32000/KP.320/05/2026',
     wib('2026-05-11T09:00'),
     [
       { langkah: 'kirim', at: wib('2026-05-12T09:30') },
@@ -1081,7 +1081,7 @@ export const USULAN_DUMMY: readonly UsulanSeed[] = [
     '199306182017011002',
     PERPINDAHAN,
     'Pranata Komputer',
-    'B-084/34000/KP.320/11/2026',
+    'B-084/32000/KP.320/11/2026',
     wib('2026-11-19T10:00'),
     [
       { langkah: 'kirim', at: wib('2026-11-20T08:50') },
@@ -1091,6 +1091,8 @@ export const USULAN_DUMMY: readonly UsulanSeed[] = [
         catatan: 'Surat rekomendasi harus ditandatangani Kepala BPS Provinsi.',
         perbaiki: 'surat_rekomendasi',
       },
+      // Stage 2B: sent again, so the Jawa Barat queue has a proposal waiting at Tim JF
+      { langkah: 'kirim-ulang', at: wib('2026-11-30T09:15') },
     ],
   ),
   usulan(
@@ -1149,9 +1151,9 @@ const LAPOR_2026: [string, Review][] = [
     '199703222019121001',
     perbaikan('Halaman kedua bukti tidak terbaca. Unggah ulang hasil pindaian yang jelas.'),
   ],
-  ['198805302011012003', MENUNGGU],
+  ['198805302011012003', DITERIMA],
   ['198602142009021001', DITERIMA],
-  ['199112252014032002', DITERIMA],
+  ['199112252014032002', MENUNGGU],
   ['198707092010031003', perbaikan('Bukti yang diunggah adalah PAK tahun 2024.')],
   ['199402282018031001', MENUNGGU],
   ['199001202013032004', MENUNGGU],

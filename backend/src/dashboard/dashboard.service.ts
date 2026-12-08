@@ -4,19 +4,13 @@ import {
   JENIS_USULAN,
   PROVINSI,
   ROLE_LABELS,
-  SATKER_LABELS,
   STATUS_LABELS,
   statusLabel,
   type Role,
-  type SatkerTipe,
   type StatusKey,
 } from '../common/domain';
 import { tahunBerjalan } from '../angka-kredit/angka-kredit.service';
 import type { AngkaKredit, Prisma, SsoSyncLog, User } from '../generated/prisma/client';
-import {
-  NotificationsService,
-  type NotificationItem,
-} from '../notifications/notifications.service';
 import { PrismaService } from '../prisma/prisma.service';
 import {
   jfFilter,
@@ -26,6 +20,7 @@ import {
   TabulasiService,
 } from '../tabulasi/tabulasi.service';
 import { UsulanListService, type ListQuery, type UsulanList } from '../usulan/usulan-list.service';
+import { UsulanPolicy } from '../usulan/usulan.policy';
 import { PROGRESS, stagesAt, type TrackerDetail } from '../usulan/usulan-tracker.service';
 
 /** One bar of a chart. `key` is there when the bar has a fixed colour or meaning. */
@@ -57,23 +52,52 @@ export interface PegawaiDashboard {
   laporan: { tahun: number; terkirim: boolean };
 }
 
+/** Status of a pegawai on the Admin Provinsi dashboard: the latest proposal, or none. */
+export type PegawaiWilayahStatus = StatusKey | 'draf' | 'belum';
+
+/**
+ * Admin Provinsi: the whole province, by the current satker of the pegawai, whoever submitted.
+ * Read-only: editing stays limited to own submissions (FR-SATKER-11, 12).
+ */
 export interface SatkerDashboard {
   type: 'admin_satker';
-  satkerLabel: string;
-  /** Null when the Admin has no province. */
-  provinsi: string | null;
-  total: number;
-  draf: number;
-  perStatus: ChartBar[];
-  dalamProses: {
-    id: number;
-    namaLengkap: string;
-    nip: string;
-    jenisUsulan: string;
-    statusKey: StatusKey | null;
-    statusLabel: string;
-  }[];
-  notifications: NotificationItem[];
+  /** Null when the Admin has no province: every card is then empty. */
+  provinsi: { kode: string; nama: string } | null;
+  unitKerja: string | null;
+  jf: string | null;
+  jfOptions: readonly string[];
+  ringkasan: TimJfDashboard['ringkasan'];
+  /** Waiting for Tim JF: proposals in verifikasi and yearly reports not reviewed yet. */
+  antrean: {
+    total: number;
+    items: {
+      jenis: 'usulan' | 'angka_kredit';
+      id: number;
+      nama: string;
+      satker: string;
+      label: string;
+      sejak: Date;
+      hari: number;
+      /** A proposal opens in Pelacakan only when this Admin submitted it. */
+      bisaDibuka: boolean;
+    }[];
+  };
+  /** Every satker of the province with proposals, most first. */
+  tracking: TimJfDashboard['tracking'];
+  /** Pegawai in scope (FR-SATKER-8), by name. */
+  pegawai: {
+    total: number;
+    items: {
+      id: number;
+      nama: string;
+      jabatan: string | null;
+      status: { key: PegawaiWilayahStatus; label: string };
+      /** No report of angka kredit this year. */
+      belumLaporAk: boolean;
+      /** No active proposal: "Ajukan Usulan" (FR-PU-6). */
+      bisaDiajukan: boolean;
+    }[];
+  };
 }
 
 export interface StaffDashboard {
@@ -131,9 +155,18 @@ const PENGGUNA_LABELS: Record<Role, string> = {
 const TRACKING = 5;
 const PERLU_PERHATIAN = 4;
 const DAY_MS = 86_400_000;
-const LATEST_NOTIFICATIONS = 5;
 const LATEST_ACTIVITY = 5;
-const IN_PROCESS = 10;
+const ANTREAN = 5;
+const PEGAWAI_WILAYAH = 5;
+const PEGAWAI_STATUS: Record<PegawaiWilayahStatus, string> = {
+  belum: 'Belum mengusulkan',
+  draf: 'Draf',
+  verifikasi: 'Proses Verifikasi',
+  perbaikan: 'Perbaikan',
+  disetujui: 'Siap UKOM',
+  ditetapkan: 'Siap UKOM',
+  selesai: 'Selesai',
+};
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
 const WIB_OFFSET_MS = 7 * 3_600_000;
 
@@ -142,9 +175,9 @@ const WIB_OFFSET_MS = 7 * 3_600_000;
 export class DashboardService {
   constructor(
     private readonly prisma: PrismaService,
-    private readonly notifications: NotificationsService,
     private readonly usulanList: UsulanListService,
     private readonly tabulasi: TabulasiService,
+    private readonly policy: UsulanPolicy,
   ) {}
 
   /** FR-DASH-3 */
@@ -191,34 +224,111 @@ export class DashboardService {
     };
   }
 
-  /** FR-SATKER-5, FR-SATKER-15: only what this Admin submitted. */
-  async adminSatker(admin: User): Promise<SatkerDashboard> {
-    const own = { submittedById: admin.id };
-    const perStatus = await this.perStatus(own);
-    const dalamProses = await this.prisma.usulan.findMany({
-      where: {
-        ...own,
-        OR: [{ statusKey: null }, { statusKey: { not: 'selesai' satisfies StatusKey } }],
+  /** FR-SATKER-5, FR-SATKER-15 (stage 2B): the province of the Admin, filtered by `jf`. */
+  async adminSatker(admin: User, query: ListQuery, now = new Date()): Promise<SatkerDashboard> {
+    const jf = jfFilter(query);
+    const kode = admin.provinsiKode || null;
+    // Pegawai Daerah of this province; nothing when the Admin has none
+    const wilayah: Prisma.UserWhereInput = {
+      satkerTipe: { in: ['provinsi', 'kabkota'] },
+      provinsiKode: { equals: kode, not: null },
+    };
+    const where: Prisma.UsulanWhereInput = { ...submittedWhere(jf), user: wilayah };
+    const jabatan: Prisma.UserWhereInput = jf === null ? {} : { jabatan: { startsWith: jf } };
+
+    const perStatus = await this.perStatus(where);
+    const total = perStatus.reduce((sum, { value }) => sum + value, 0);
+    const selesai = perStatus.find((bar) => bar.key === 'selesai')!.value;
+
+    const hari = (sejak: Date) =>
+      Math.max(0, Math.floor((now.getTime() - sejak.getTime()) / DAY_MS));
+    const satkerSelect = {
+      select: { satkerTipe: true, satkerKode: true, provinsiKode: true, unitKerja: true },
+    } as const;
+    const usulan = await this.prisma.usulan.findMany({
+      where: { ...where, statusKey: 'verifikasi' satisfies StatusKey },
+      include: {
+        user: satkerSelect,
+        statusLogs: { orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], take: 1 },
       },
-      orderBy: [{ updatedAt: 'desc' }, { id: 'desc' }],
-      take: IN_PROCESS,
     });
+    const laporan = await this.prisma.laporanAngkaKredit.findMany({
+      where: { status: 'terkirim', user: { AND: [this.policy.inScopeOf(admin), jabatan] } },
+      include: { user: { select: { name: true, ...satkerSelect.select } } },
+    });
+    const antrean = [
+      ...usulan.map((row) => {
+        const sejak = row.statusLogs[0]?.createdAt ?? row.submittedAt ?? row.createdAt;
+        return {
+          jenis: 'usulan' as const,
+          id: row.id,
+          nama: row.namaLengkap,
+          satker: satkerOf(row.user).label,
+          label: row.jenisUsulan.startsWith('Uji Kompetensi') ? 'Usulan UKOM' : row.jenisUsulan,
+          sejak,
+          hari: hari(sejak),
+          bisaDibuka: row.submittedById === admin.id,
+        };
+      }),
+      ...laporan.map((row) => ({
+        jenis: 'angka_kredit' as const,
+        id: row.id,
+        nama: row.user.name,
+        satker: satkerOf(row.user).label,
+        label: 'Angka Kredit',
+        sejak: row.submittedAt,
+        hari: hari(row.submittedAt),
+        bisaDibuka: true,
+      })),
+    ].sort((a, b) => a.sejak.getTime() - b.sejak.getTime() || a.id - b.id);
+
+    const tracking = (await this.tabulasi.rekap(where))
+      .map(({ row }) => row)
+      .sort((a, b) => b.total - a.total || a.satker.localeCompare(b.satker))
+      .map((row) => ({
+        satker: row.satker,
+        selesai: row.counts.selesai,
+        total: row.total,
+        persen: row.persenSelesai,
+      }));
+
+    const pegawaiWhere: Prisma.UserWhereInput = { AND: [this.policy.inScopeOf(admin), jabatan] };
+    const pegawai = await this.prisma.user.findMany({
+      where: pegawaiWhere,
+      orderBy: [{ name: 'asc' }, { id: 'asc' }],
+      take: PEGAWAI_WILAYAH,
+      include: {
+        usulan: { orderBy: { id: 'desc' }, take: 1 },
+        laporanAk: { where: { tahun: tahunBerjalan(now) }, select: { id: true } },
+      },
+    });
+
     return {
       type: 'admin_satker',
-      satkerLabel: SATKER_LABELS[admin.satkerTipe as SatkerTipe] ?? 'Belum diisi',
-      provinsi: admin.provinsiKode && (PROVINSI[admin.provinsiKode] ?? admin.provinsiKode),
-      total: perStatus.reduce((sum, { value }) => sum + value, 0),
-      draf: await this.prisma.usulan.count({ where: { ...own, statusKey: null } }),
-      perStatus,
-      dalamProses: dalamProses.map((row) => ({
-        id: row.id,
-        namaLengkap: row.namaLengkap,
-        nip: row.nip,
-        jenisUsulan: row.jenisUsulan,
-        statusKey: row.statusKey as StatusKey | null,
-        statusLabel: statusLabel(row.statusKey),
-      })),
-      notifications: await this.notifications.latest(admin, LATEST_NOTIFICATIONS),
+      provinsi: kode ? { kode, nama: PROVINSI[kode] ?? kode } : null,
+      unitKerja: admin.unitKerja,
+      jf,
+      jfOptions: JABATAN_FUNGSIONAL,
+      ringkasan: { total, selesai, persenSelesai: persen(selesai, total), perStatus },
+      antrean: { total: antrean.length, items: antrean.slice(0, ANTREAN) },
+      tracking,
+      pegawai: {
+        total: await this.prisma.user.count({ where: pegawaiWhere }),
+        items: pegawai.map((row) => {
+          const latest = row.usulan[0];
+          const key: PegawaiWilayahStatus = !latest
+            ? 'belum'
+            : ((latest.statusKey as StatusKey | null) ?? 'draf');
+          return {
+            id: row.id,
+            nama: row.name,
+            jabatan: row.jabatan,
+            status: { key, label: PEGAWAI_STATUS[key] },
+            belumLaporAk: row.laporanAk.length === 0,
+            bisaDiajukan: !latest || latest.statusKey === 'selesai',
+          };
+        }),
+      },
     };
   }
 

@@ -1,4 +1,5 @@
 import {
+  ForbiddenException,
   Injectable,
   Logger,
   NotFoundException,
@@ -55,7 +56,9 @@ export interface LaporanReviewItem {
 export interface LaporanReviewList {
   data: LaporanReviewItem[];
   meta: PageMeta;
-  filters: Record<'tahun' | 'status' | 'satker' | 'provinsi', FilterOption[]>;
+  /** No satker and province filters for an Admin Provinsi: the scope is the province. */
+  filters: Record<'tahun' | 'status', FilterOption[]> &
+    Partial<Record<'satker' | 'provinsi', FilterOption[]>>;
 }
 
 export interface LaporanReviewDetail extends LaporanReviewItem {
@@ -85,16 +88,20 @@ export class LaporanAngkaKreditService {
     private readonly dispatcher: NotificationDispatcher,
   ) {}
 
-  /** Filters: `tahun`, `status`, `satker`, `provinsi` and `q` (name or NIP). Unknown values are ignored. */
-  async list(query: ListQuery): Promise<LaporanReviewList> {
+  /**
+   * Filters: `tahun`, `status`, `satker`, `provinsi` and `q` (name or NIP). Unknown values are
+   * ignored. `scope`: only reports of these pegawai (Admin Provinsi, read-only).
+   */
+  async list(query: ListQuery, scope?: Prisma.UserWhereInput): Promise<LaporanReviewList> {
     const { tahun, status, satker, provinsi } = query;
     const q = searchText(query);
     const where: Prisma.LaporanAngkaKreditWhereInput = {
       ...(typeof tahun === 'string' && /^\d{4}$/.test(tahun) ? { tahun: Number(tahun) } : {}),
       ...(isKey(LAPORAN_AK_STATUS_LABELS, status) ? { status } : {}),
       user: {
-        ...(isKey(SATKER_LABELS, satker) ? { satkerTipe: satker } : {}),
-        ...(isKey(PROVINSI, provinsi) ? { provinsiKode: provinsi } : {}),
+        ...(scope ? { AND: scope } : {}),
+        ...(!scope && isKey(SATKER_LABELS, satker) ? { satkerTipe: satker } : {}),
+        ...(!scope && isKey(PROVINSI, provinsi) ? { provinsiKode: provinsi } : {}),
         ...(q ? { OR: [{ nip: { contains: q } }, { name: { contains: q } }] } : {}),
       },
     };
@@ -108,6 +115,7 @@ export class LaporanAngkaKreditService {
       take: meta.perPage,
     });
     const years = await this.prisma.laporanAngkaKredit.findMany({
+      where: scope ? { user: scope } : {},
       distinct: ['tahun'],
       select: { tahun: true },
       orderBy: { tahun: 'desc' },
@@ -118,18 +126,19 @@ export class LaporanAngkaKreditService {
       filters: {
         tahun: years.map(({ tahun: value }) => ({ value: String(value), label: String(value) })),
         status: STATUS_OPTIONS,
-        satker: SATKER_OPTIONS,
-        provinsi: PROVINSI_OPTIONS,
+        ...(scope ? {} : { satker: SATKER_OPTIONS, provinsi: PROVINSI_OPTIONS }),
       },
     };
   }
 
-  async detail(id: string): Promise<LaporanReviewDetail> {
+  /** `scope`: as in list; a report of another pegawai gets 403, and none can be reviewed. */
+  async detail(id: string, scope?: Prisma.UserWhereInput): Promise<LaporanReviewDetail> {
     const row = await this.prisma.laporanAngkaKredit.findUnique({
       where: { id: this.parseId(id) },
       include: { user: { select: PEGAWAI_SELECT }, reviewedBy: { select: { name: true } } },
     });
     if (!row) throw notFound();
+    await this.assertInScope(row.userId, scope);
     return {
       ...item(row, row.user),
       jabatan: row.user.jabatan,
@@ -139,14 +148,18 @@ export class LaporanAngkaKreditService {
       buktiSize: row.buktiSize,
       reviewCatatan: row.reviewCatatan,
       reviewedBy: row.reviewedBy?.name ?? null,
-      canReview: row.status === ('terkirim' satisfies LaporanAkStatus),
+      canReview: !scope && row.status === ('terkirim' satisfies LaporanAkStatus),
     };
   }
 
-  async bukti(id: string): Promise<{ path: string; size: number; name: string }> {
+  async bukti(
+    id: string,
+    scope?: Prisma.UserWhereInput,
+  ): Promise<{ path: string; size: number; name: string }> {
     const laporan = await this.prisma.laporanAngkaKredit.findUnique({
       where: { id: this.parseId(id) },
     });
+    if (laporan) await this.assertInScope(laporan.userId, scope);
     const stored = await this.storage.find(laporan?.buktiPath ?? null);
     if (!laporan || !stored) throw new NotFoundException('Dokumen belum diunggah.');
     return { ...stored, name: laporan.buktiName };
@@ -190,6 +203,13 @@ export class LaporanAngkaKreditService {
       );
     }
     return laporan;
+  }
+
+  private async assertInScope(userId: number, scope?: Prisma.UserWhereInput): Promise<void> {
+    if (!scope) return;
+    if ((await this.prisma.user.count({ where: { id: userId, AND: scope } })) === 0) {
+      throw new ForbiddenException('Laporan ini di luar cakupan satuan kerja Anda.');
+    }
   }
 
   private parseId(id: string): number {

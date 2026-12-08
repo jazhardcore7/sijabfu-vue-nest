@@ -909,6 +909,29 @@ button, input, select, textarea { font: inherit; color: inherit; }
     .dash-bar-row { grid-template-columns: 90px 1fr 30px; }
 }
 
+/* Dashboards of Tim JF and Admin Provinsi (UI revamp stage 2A, 2B) */
+.tj { display: flex; flex-direction: column; gap: var(--sp-6); max-width: 1240px; padding-top: var(--sp-6); padding-bottom: var(--sp-8); }
+.tj-eyebrow { font-size: var(--fs-xs); font-weight: var(--fw-semibold); letter-spacing: 0.04em; text-transform: uppercase; color: var(--c-text-muted); }
+.tj-name { margin: var(--sp-1) 0; font-size: var(--fs-2xl); font-weight: var(--fw-bold); line-height: var(--lh-tight); color: var(--c-text); overflow-wrap: anywhere; }
+.tj-tagline { font-size: var(--fs-base); color: var(--c-text-muted); }
+.tj-row { display: grid; gap: var(--sp-6); }
+.tj-row--mid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+.tj-card { display: flex; flex-direction: column; gap: var(--sp-4); padding: var(--sp-6); }
+.tj-card-title { font-size: var(--fs-md); font-weight: var(--fw-semibold); color: var(--c-text); }
+.tj-card-head { display: flex; justify-content: space-between; align-items: baseline; gap: var(--sp-3); flex-wrap: wrap; }
+.tj-head-right { display: inline-flex; align-items: baseline; gap: var(--sp-2); }
+.tj-muted { font-size: var(--fs-sm); color: var(--c-text-muted); }
+.tj-nowrap { white-space: nowrap; }
+.tj-link { display: inline-flex; align-items: center; min-height: 32px; font-size: var(--fs-sm); font-weight: var(--fw-semibold); color: var(--c-link); text-decoration: none; }
+.tj-link:hover { text-decoration: underline; }
+.tj-link[aria-disabled="true"] { color: var(--c-text-faint); pointer-events: none; }
+@media (max-width: 1100px) { .tj-row--mid { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 640px) {
+    .tj { gap: var(--sp-4); }
+    .tj-card { padding: var(--sp-4); }
+    .tj-name { font-size: var(--fs-xl); }
+}
+
 /* Welcome card (replaces the marketing hero) */
 .hero-section { max-width: 1400px; margin: var(--sp-4) auto 0; padding: 0 var(--sp-8); width: 100%; }
 .hero-inner { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--sp-6); padding: var(--sp-6); background: var(--c-hero-bg); border: 1px solid var(--c-border); border-left: 4px solid var(--c-primary); border-radius: var(--r-lg); box-shadow: var(--sh-1); }

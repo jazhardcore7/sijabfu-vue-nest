@@ -9,16 +9,18 @@ afterEach(() => {
   localStorage.clear();
 });
 
-const SATKER = [
+// Pelaporan Angka Kredit is for every pegawai, Pusat and Daerah
+const PEGAWAI = [
   'Dashboard',
   'Pengajuan Usulan',
   'Pelacakan Status',
+  'Pelaporan Angka Kredit',
   'Regulasi',
   'Tim Kerja',
   'Chat Box',
 ];
-// Pelaporan Angka Kredit is for every pegawai, Pusat and Daerah
-const PEGAWAI = [...SATKER.slice(0, 3), 'Pelaporan Angka Kredit', ...SATKER.slice(3)];
+// Stage 2B: Admin Provinsi reads the reports of its province; Tim Kerja has no menu item
+const SATKER = PEGAWAI.filter((label) => label !== 'Tim Kerja');
 const MENUS: Record<keyof typeof ACTORS, string[]> = {
   pegawai_pusat: PEGAWAI,
   pegawai_daerah: PEGAWAI.filter((label) => label !== 'Pengajuan Usulan'),
@@ -72,7 +74,11 @@ describe('FR-DASH-1 layout', () => {
     }
     const badge = wrapper.get('.level-badge');
     expect(badge.attributes('data-level')).toBe('admin_satker');
-    expect(badge.text()).toBe('Admin Satuan Kerja Provinsi');
+    // Short in the header (stage 2B); the profile menu keeps the full role name
+    expect(badge.text()).toBe('Admin Provinsi');
+    expect(wrapper.get('.profile-panel-meta').text()).toContain(
+      'Tingkatan: Admin Satuan Kerja Provinsi',
+    );
     expect(wrapper.get('.profile-name').text()).toBe('Nama Panjang Sekali');
     expect(wrapper.get('.breadcrumb-current').text()).toBe('Regulasi');
     expect(document.title).toBe('Portal JF BPS RI - Regulasi');

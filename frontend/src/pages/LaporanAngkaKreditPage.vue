@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { formatAngkaKredit, type LaporanStatus } from '../api/angka-kredit';
-import type { LaporanReviewListData } from '../api/laporan-angka-kredit';
+import { laporanApi, type LaporanReviewListData } from '../api/laporan-angka-kredit';
 import { useListPath, usePageData } from '../api/usePageData';
 import AppIcon from '../components/AppIcon.vue';
 import EmptyState from '../components/EmptyState.vue';
@@ -9,10 +9,18 @@ import PageState from '../components/PageState.vue';
 import PaginationNav from '../components/PaginationNav.vue';
 import { formatDateTime } from '../layouts/datetime';
 
-/** Yearly angka kredit reports of every pegawai, for review by Tim Pembinaan JF. */
+/**
+ * Yearly angka kredit reports: of every pegawai for review by Tim Pembinaan JF, or, with `satker`,
+ * of the pegawai in the province of an Admin Provinsi, read-only.
+ */
+const props = defineProps<{ satker?: boolean }>();
 const { data, error, load } = usePageData<LaporanReviewListData>(
-  useListPath('laporan-angka-kredit'),
+  useListPath(laporanApi(props.satker)),
 );
+const detailRoute = props.satker ? 'satker.angka-kredit.show' : 'laporan-ak.show';
+/** Only Tim JF reviews; everyone else looks. */
+const aksi = (status: LaporanStatus) =>
+  !props.satker && status === 'terkirim' ? 'Review' : 'Lihat';
 
 const STATUS_COLOR: Record<LaporanStatus, string> = {
   terkirim: 'verifikasi',
@@ -26,7 +34,11 @@ const STATUS_COLOR: Record<LaporanStatus, string> = {
     <div class="page-header">
       <h1 class="page-header-title"><AppIcon name="clipboard-check" /> Pelaporan Angka Kredit</h1>
       <p class="page-header-desc">
-        Review laporan angka kredit tahunan yang dikirim pegawai beserta bukti PDF-nya.
+        {{
+          satker
+            ? 'Laporan angka kredit tahunan pegawai di provinsi Anda beserta status review Tim Pembinaan JF.'
+            : 'Review laporan angka kredit tahunan yang dikirim pegawai beserta bukti PDF-nya.'
+        }}
       </p>
     </div>
 
@@ -77,12 +89,12 @@ const STATUS_COLOR: Record<LaporanStatus, string> = {
                   <td class="cell-sub nowrap">{{ formatDateTime(item.submittedAt) }}</td>
                   <td>
                     <RouterLink
-                      :to="{ name: 'laporan-ak.show', params: { id: item.id } }"
+                      :to="{ name: detailRoute, params: { id: item.id } }"
                       class="btn btn--sm"
-                      :class="item.status === 'terkirim' ? 'btn--primary' : 'btn--secondary'"
-                      :aria-label="`${item.status === 'terkirim' ? 'Review' : 'Lihat'} laporan ${item.nama} tahun ${item.tahun}`"
+                      :class="aksi(item.status) === 'Review' ? 'btn--primary' : 'btn--secondary'"
+                      :aria-label="`${aksi(item.status)} laporan ${item.nama} tahun ${item.tahun}`"
                     >
-                      {{ item.status === 'terkirim' ? 'Review' : 'Lihat' }}
+                      {{ aksi(item.status) }}
                     </RouterLink>
                   </td>
                 </tr>

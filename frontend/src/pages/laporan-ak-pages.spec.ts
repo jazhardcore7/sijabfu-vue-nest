@@ -187,3 +187,48 @@ describe('Pelaporan Angka Kredit for Tim JF', () => {
     }
   });
 });
+
+describe('Pelaporan Angka Kredit for Admin Provinsi (read-only)', () => {
+  const provinsi = { tahun: list().filters.tahun, status: list().filters.status };
+
+  it('lists the reports of the province without satker and province filters', async () => {
+    const { wrapper, calls } = await open(
+      '/satker/angka-kredit?status=terkirim',
+      ACTORS.admin_satker,
+      {
+        'GET /api/satker/angka-kredit': () => ({ body: list({ filters: provinsi }) }),
+      },
+    );
+    expect(wrapper.get('[data-menu-route="satker.angka-kredit.index"]').classes()).toContain(
+      'active',
+    );
+    expect(calls('GET').map((c) => c.url)).toContain('/api/satker/angka-kredit?status=terkirim');
+    expect(wrapper.text()).toContain('pegawai di provinsi Anda');
+    expect(wrapper.find('#lak-tahun').exists()).toBe(true);
+    expect(wrapper.find('#lak-satker').exists()).toBe(false);
+    expect(wrapper.find('#lak-provinsi').exists()).toBe(false);
+    // Waiting for Tim JF, but not for this Admin to review
+    const link = wrapper.get('[data-laporan="1"] a');
+    expect([link.text(), link.attributes('href')]).toEqual(['Lihat', '/satker/angka-kredit/1']);
+  });
+
+  it('shows a report with its proof and no review form', async () => {
+    const { wrapper } = await open('/satker/angka-kredit/7', ACTORS.admin_satker, {
+      'GET /api/satker/angka-kredit/7': () => ({ body: detail({ canReview: false }) }),
+    });
+    expect(wrapper.get('[data-angka-kredit]').text()).toBe('62,5');
+    expect(wrapper.find('[data-form="review"]').exists()).toBe(false);
+    expect(wrapper.get('[data-action="preview-bukti"]').attributes('href')).toBe(
+      '/api/satker/angka-kredit/7/bukti?mode=preview',
+    );
+    expect(wrapper.get('.lak-back').attributes('href')).toBe('/satker/angka-kredit');
+  });
+
+  it('is not a page of Tim JF or pegawai', async () => {
+    for (const actor of ['tim_jf', 'pegawai_daerah'] as const) {
+      const { wrapper, router } = await open('/satker/angka-kredit', ACTORS[actor]);
+      expect(router.currentRoute.value.name).toBe('forbidden');
+      wrapper.unmount();
+    }
+  });
+});

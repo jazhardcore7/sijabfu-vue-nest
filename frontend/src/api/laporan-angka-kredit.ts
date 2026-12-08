@@ -23,7 +23,8 @@ export interface LaporanReviewItem {
 export interface LaporanReviewListData {
   data: LaporanReviewItem[];
   meta: PageMeta;
-  filters: Record<'tahun' | 'status' | 'satker' | 'provinsi', Option[]>;
+  /** No satker and province filters for an Admin Provinsi. */
+  filters: Record<'tahun' | 'status', Option[]> & Partial<Record<'satker' | 'provinsi', Option[]>>;
 }
 
 /** GET laporan-angka-kredit/:id */
@@ -38,7 +39,12 @@ export interface LaporanReviewDetailData extends LaporanReviewItem {
   canReview: boolean;
 }
 
+/** API of the reports: every pegawai for staff, the province for Admin Provinsi (read-only). */
+export function laporanApi(satker: boolean): string {
+  return satker ? 'satker/angka-kredit' : 'laporan-angka-kredit';
+}
+
 /** Address of the proof; `preview` opens it in the browser. */
-export function laporanBuktiUrl(id: number, mode: 'preview' | 'download'): string {
-  return `/api/laporan-angka-kredit/${id}/bukti?mode=${mode}`;
+export function laporanBuktiUrl(id: number, mode: 'preview' | 'download', satker = false): string {
+  return `/api/${laporanApi(satker)}/${id}/bukti?mode=${mode}`;
 }

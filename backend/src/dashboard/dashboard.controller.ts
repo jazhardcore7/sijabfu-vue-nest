@@ -14,7 +14,7 @@ import {
 export class DashboardController {
   constructor(private readonly dashboard: DashboardService) {}
 
-  /** `type` tells the shape. `page` is for the proposal table of a Super Admin, `jf` for Tim JF. */
+  /** `type` tells the shape. `page` is for the proposal table of a Super Admin, `jf` for Tim JF and Admin Provinsi. */
   @Get()
   show(
     @CurrentUser() user: User,
@@ -24,7 +24,7 @@ export class DashboardController {
     if (user.role === 'tim_jf') return this.dashboard.timJf({ jf });
     if (isStaff(user.role)) return this.dashboard.staff(user, page);
     return user.role === 'admin_satker'
-      ? this.dashboard.adminSatker(user)
+      ? this.dashboard.adminSatker(user, { jf })
       : this.dashboard.pegawai(user);
   }
 }

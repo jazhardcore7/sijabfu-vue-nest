@@ -28,13 +28,14 @@ Role disimpan di kolom `User.role` dan semua aturan akses diperiksa di server (g
 | Role                            | Kunci          | Menu                                                                                                 |
 | ------------------------------- | -------------- | ---------------------------------------------------------------------------------------------------- |
 | **Pegawai**                     | `pegawai`      | Dashboard, Pengajuan Usulan, Pelacakan Status, Pelaporan Angka Kredit, Regulasi, Tim Kerja, Chat Box |
-| **Admin Satuan Kerja Provinsi** | `admin_satker` | Dashboard, Pengajuan Usulan, Pelacakan Status, Regulasi, Tim Kerja, Chat Box                         |
+| **Admin Satuan Kerja Provinsi** | `admin_satker` | Dashboard, Pengajuan Usulan, Pelacakan Status, Pelaporan Angka Kredit, Regulasi, Chat Box            |
 | **Tim Pembinaan JF**            | `tim_jf`       | Dashboard, Monitoring Progress UKOM, Pelaporan Angka Kredit, Tabulasi, Regulasi, Chat Box            |
 | **Super Admin**                 | `super_admin`  | Dashboard, Sinkronisasi Data SSO, Monitoring Progress UKOM, Regulasi, Daftar User                    |
 
 - Menu **Pengajuan Usulan** untuk Pegawai hanya muncul bila pegawai boleh mengajukan (Pegawai Pusat).
 - **Admin Satker** bukan staf. Ia mengajukan usulan atas nama pegawai Daerah di provinsinya sendiri.
 - Tim JF membuka **Verifikasi** dari dashboard (kartu Perlu Perhatian) dan dari Monitoring, tanpa item menu. Di header, badge Tim JF bertuliskan "Admin JF".
+- Admin Satker (di header: "Admin Provinsi") melihat dashboard seluruh provinsinya dan laporan angka kredit pegawai provinsinya (hanya baca). Edit dan kirim ulang usulan tetap hanya untuk usulan yang ia ajukan sendiri.
 - Server juga mengizinkan Super Admin membuka Verifikasi, Messenger, review Pelaporan Angka Kredit, dan Tabulasi.
 
 Semua halaman memakai satu layout dengan navbar, notifikasi, profil dengan tingkatan user, logout, dan tema dark/light. Menu chat menampilkan jumlah pesan belum dibaca.

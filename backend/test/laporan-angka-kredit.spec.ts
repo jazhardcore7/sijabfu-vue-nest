@@ -278,4 +278,45 @@ describe('Review Pelaporan Angka Kredit', () => {
       (await prisma.laporanAngkaKredit.findUniqueOrThrow({ where: { id: row.id } })).status,
     ).toBe('terkirim');
   });
+
+  it('lets an Admin Provinsi read the reports of the pegawai in its province only', async () => {
+    const kaltim = { satkerTipe: 'kabkota', satkerKode: '6471', provinsiKode: '64' } as const;
+    const admin = await signedIn(
+      app,
+      await createUser(app, { ...ACTORS.admin_satker, satkerKode: '6400', provinsiKode: '64' }),
+    );
+    const sendiri = await createUser(app, { ...ACTORS.pegawai_daerah, ...kaltim, name: 'Sari' });
+    const lain = await createUser(app, { ...ACTORS.pegawai_daerah, ...kaltim, name: 'Tono' });
+    const mine = await laporan(sendiri, 2026, 'terkirim', new Date('2026-11-10T00:00:00Z'));
+    await laporan(lain, 2025, 'perbaikan', new Date('2025-11-10T00:00:00Z'));
+    const pusat = await laporan(await createUser(app, ACTORS.pegawai_pusat), 2026);
+    const jabar = await laporan(await createUser(app, ACTORS.pegawai_daerah), 2026);
+
+    const scoped = async (query = '') =>
+      (await admin.get(`/api/satker/angka-kredit${query}`).expect(200)).body as ListBody;
+    const all = await scoped();
+    expect(all.data.map((row) => row.nama)).toEqual(['Sari', 'Tono']);
+    expect(Object.keys(all.filters).sort()).toEqual(['status', 'tahun']);
+    expect(all.filters.tahun.map((o) => o.value)).toEqual(['2026', '2025']);
+    expect((await scoped('?tahun=2025')).data.map((row) => row.nama)).toEqual(['Tono']);
+    expect((await scoped('?status=terkirim')).data.map((row) => row.nama)).toEqual(['Sari']);
+    expect((await scoped(`?q=${lain.nip}`)).data.map((row) => row.nama)).toEqual(['Tono']);
+    // The province is the scope: these filters are ignored
+    expect((await scoped('?provinsi=32&satker=pusat')).meta.total).toBe(2);
+
+    const detail = (await admin.get(`/api/satker/angka-kredit/${mine.id}`).expect(200))
+      .body as object;
+    expect(detail).toMatchObject({ nama: 'Sari', status: 'terkirim', canReview: false });
+    const pdf = await admin.get(`/api/satker/angka-kredit/${mine.id}/bukti?mode=preview`);
+    expect([pdf.status, pdf.headers['content-type']]).toEqual([200, 'application/pdf']);
+
+    for (const other of [pusat, jabar]) {
+      await admin.get(`/api/satker/angka-kredit/${other.id}`).expect(403);
+      await admin.get(`/api/satker/angka-kredit/${other.id}/bukti`).expect(403);
+    }
+    await admin.get('/api/satker/angka-kredit/99999').expect(404);
+    // Still read-only, and only for Admin Satker
+    expect((await review(admin, mine.id, { hasil: 'diterima' })).status).toBe(403);
+    await staff.get('/api/satker/angka-kredit').expect(403);
+  });
 });

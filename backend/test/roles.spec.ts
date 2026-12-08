@@ -64,6 +64,7 @@ const MATRIX: [string, Role[]][] = [
   ['/api/satker/pegawai', ['admin_satker']],
   ['/api/satker/usulan', ['admin_satker']],
   ['/api/satker/pelacakan', ['admin_satker']],
+  ['/api/satker/angka-kredit', ['admin_satker']],
   ['/api/verifikasi', ['tim_jf', 'super_admin']],
   ['/api/monitoring', ['tim_jf', 'super_admin']],
   ['/api/laporan-angka-kredit', STAFF],
@@ -114,6 +115,9 @@ const OTHER_ROUTES: [
   ['post', '/api/satker/usulan/99999', ['admin_satker'], 404],
   ['post', '/api/satker/usulan/99999/kirim-ulang', ['admin_satker'], 404],
   ['get', '/api/satker/pelacakan/99999', ['admin_satker'], 404],
+  // Pelaporan Angka Kredit of the province, read-only (laporan-angka-kredit.spec.ts)
+  ['get', '/api/satker/angka-kredit/99999', ['admin_satker'], 404],
+  ['get', '/api/satker/angka-kredit/99999/bukti', ['admin_satker'], 404],
   ['get', '/api/verifikasi/99999', STAFF, 404],
   ['put', '/api/verifikasi/99999/pemeriksaan', STAFF, 422],
   ['post', '/api/verifikasi/99999/keputusan', STAFF, 422],

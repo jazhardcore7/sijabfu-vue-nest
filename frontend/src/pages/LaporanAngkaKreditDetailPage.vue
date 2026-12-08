@@ -2,7 +2,11 @@
 import { computed, nextTick, ref, useTemplateRef } from 'vue';
 import { formatAngkaKredit, type LaporanStatus } from '../api/angka-kredit';
 import { ApiError, apiPost } from '../api/http';
-import { laporanBuktiUrl, type LaporanReviewDetailData } from '../api/laporan-angka-kredit';
+import {
+  laporanApi,
+  laporanBuktiUrl,
+  type LaporanReviewDetailData,
+} from '../api/laporan-angka-kredit';
 import { usePageData, useRoutePath } from '../api/usePageData';
 import AppAlert from '../components/AppAlert.vue';
 import AppIcon from '../components/AppIcon.vue';
@@ -11,8 +15,10 @@ import PageState from '../components/PageState.vue';
 import { formatDateTime } from '../layouts/datetime';
 import type { Flash } from '../stores/flash';
 
-/** One yearly report: angka kredit, note and proof, and the review. */
-const path = useRoutePath((route) => `laporan-angka-kredit/${String(route.params.id)}`);
+/** One yearly report: angka kredit, note and proof, and the review (read-only with `satker`). */
+const props = defineProps<{ satker?: boolean }>();
+const path = useRoutePath((route) => `${laporanApi(props.satker)}/${String(route.params.id)}`);
+const listRoute = props.satker ? 'satker.angka-kredit.index' : 'laporan-ak.index';
 const { data, error, load } = usePageData<LaporanReviewDetailData>(path, { notFoundPage: true });
 
 const STATUS_COLOR: Record<LaporanStatus, string> = {
@@ -67,7 +73,7 @@ async function simpan() {
 <template>
   <div class="lak-detail">
     <div class="page-header">
-      <RouterLink :to="{ name: 'laporan-ak.index' }" class="link-arrow lak-back">
+      <RouterLink :to="{ name: listRoute }" class="link-arrow lak-back">
         <AppIcon name="arrow-left" /> Kembali ke daftar laporan
       </RouterLink>
       <h1 class="page-header-title"><AppIcon name="clipboard-check" /> Detail Laporan</h1>
@@ -112,7 +118,7 @@ async function simpan() {
             <span class="lak-actions">
               <a
                 class="btn btn--secondary btn--sm"
-                :href="laporanBuktiUrl(data.id, 'preview')"
+                :href="laporanBuktiUrl(data.id, 'preview', satker)"
                 target="_blank"
                 rel="noopener"
                 data-action="preview-bukti"
@@ -121,7 +127,7 @@ async function simpan() {
               </a>
               <a
                 class="btn btn--secondary btn--sm"
-                :href="laporanBuktiUrl(data.id, 'download')"
+                :href="laporanBuktiUrl(data.id, 'download', satker)"
                 data-action="unduh-bukti"
               >
                 <AppIcon name="download" /> Unduh

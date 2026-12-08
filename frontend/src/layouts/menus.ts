@@ -19,12 +19,17 @@ const MENUS: Record<Role, MenuItem[]> = {
     { label: 'Tim Kerja', route: 'tim-kerja', icon: 'users' },
     { label: 'Chat Box', route: 'chat.index', icon: 'message' },
   ],
+  // Stage 2B: Tim Kerja has no menu item (the page stays)
   admin_satker: [
     { label: 'Dashboard', route: 'dashboard', icon: 'dashboard' },
     { label: 'Pengajuan Usulan', route: 'satker.pengajuan.index', icon: 'file-plus' },
     { label: 'Pelacakan Status', route: 'satker.pelacakan.index', icon: 'activity' },
+    {
+      label: 'Pelaporan Angka Kredit',
+      route: 'satker.angka-kredit.index',
+      icon: 'clipboard-check',
+    },
     { label: 'Regulasi', route: 'regulasi', icon: 'book' },
-    { label: 'Tim Kerja', route: 'tim-kerja', icon: 'users' },
     { label: 'Chat Box', route: 'chat.index', icon: 'message' },
   ],
   // Verifikasi has no menu item: it opens from the dashboard and from Monitoring

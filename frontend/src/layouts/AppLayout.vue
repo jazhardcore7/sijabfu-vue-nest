@@ -86,13 +86,17 @@ watch(
   { immediate: true },
 );
 
-/** Tim JF is "Admin JF" in the header only; roleLabel stays elsewhere. */
+/** Short names in the header badge only; roleLabel stays elsewhere. */
+const SHORT_BADGE: Partial<Record<string, string>> = {
+  tim_jf: 'Admin JF',
+  admin_satker: 'Admin Provinsi',
+};
 const badgeLabel = computed(() =>
-  auth.user?.role === 'tim_jf' ? 'Admin JF' : (auth.user?.roleLabel ?? ''),
+  auth.user ? (SHORT_BADGE[auth.user.role] ?? auth.user.roleLabel) : '',
 );
 
 /** These dashboards have sections over the full width. */
-const flush = computed(() => route.name === 'dashboard' && auth.user?.role !== 'admin_satker');
+const flush = computed(() => route.name === 'dashboard');
 
 async function logout() {
   if (loggingOut.value) return;

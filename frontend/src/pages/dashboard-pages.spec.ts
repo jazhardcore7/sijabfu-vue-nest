@@ -295,64 +295,205 @@ describe('FR-DASH-3 pegawai dashboard', () => {
   });
 });
 
-describe('Admin Satker dashboard', () => {
+describe('Admin Provinsi dashboard (stage 2B)', () => {
   const data = (part: Partial<SatkerDashboardData> = {}): SatkerDashboardData => ({
     type: 'admin_satker',
-    satkerLabel: 'Provinsi',
-    provinsi: 'Jawa Barat',
-    total: 3,
-    draf: 1,
-    perStatus: [
-      { key: 'verifikasi', label: 'Verifikasi', value: 2 },
-      { key: 'perbaikan', label: 'Perbaikan', value: 1 },
+    provinsi: { kode: '32', nama: 'Jawa Barat' },
+    unitKerja: 'BPS Provinsi Jawa Barat',
+    jf: null,
+    jfOptions: ['Pranata Komputer', 'Statistisi'],
+    ringkasan: {
+      total: 25,
+      selesai: 18,
+      persenSelesai: 72,
+      perStatus: [
+        { key: 'verifikasi', label: 'Verifikasi', value: 3 },
+        { key: 'perbaikan', label: 'Perbaikan', value: 1 },
+        { key: 'disetujui', label: 'Disetujui (MS)', value: 2 },
+        { key: 'ditetapkan', label: 'Ditetapkan', value: 1 },
+        { key: 'selesai', label: 'Selesai', value: 18 },
+      ],
+    },
+    antrean: {
+      total: 6,
+      items: [
+        {
+          jenis: 'angka_kredit',
+          id: 4,
+          nama: 'Rina',
+          satker: 'BPS Kota Bandung',
+          label: 'Angka Kredit',
+          sejak: '2026-11-30T03:00:00.000Z',
+          hari: 8,
+          bisaDibuka: true,
+        },
+        {
+          jenis: 'usulan',
+          id: 7,
+          nama: 'Dedi',
+          satker: 'BPS Kab. Bogor',
+          label: 'Usulan UKOM',
+          sejak: '2026-12-05T03:00:00.000Z',
+          hari: 3,
+          bisaDibuka: true,
+        },
+        {
+          jenis: 'usulan',
+          id: 9,
+          nama: 'Siti',
+          satker: 'BPS Kab. Bekasi',
+          label: 'Usulan UKOM',
+          sejak: '2026-12-06T03:00:00.000Z',
+          hari: 2,
+          bisaDibuka: false,
+        },
+        {
+          jenis: 'usulan',
+          id: 11,
+          nama: 'Lestari',
+          satker: 'BPS Kota Cirebon',
+          label: 'Inpassing',
+          sejak: '2026-12-08T01:00:00.000Z',
+          hari: 0,
+          bisaDibuka: true,
+        },
+      ],
+    },
+    tracking: [
+      { satker: 'BPS Kota Bandung', selesai: 8, total: 10, persen: 80 },
+      { satker: 'BPS Kab. Bogor', selesai: 4, total: 6, persen: 67 },
     ],
-    dalamProses: [
-      { key: null, label: 'Draf' },
-      { key: 'perbaikan' as const, label: 'Perbaikan' },
-      { key: 'verifikasi' as const, label: 'Verifikasi' },
-    ].map(({ key, label }, i) => ({
-      id: i + 1,
-      namaLengkap: `Pegawai ${i + 1}`,
-      nip: '123',
-      jenisUsulan: 'Inpassing',
-      statusKey: key,
-      statusLabel: label,
-    })),
-    notifications: [],
+    pegawai: {
+      total: 9,
+      items: [
+        {
+          id: 21,
+          nama: 'Nadia',
+          jabatan: 'Statistisi Ahli Pertama',
+          status: { key: 'ditetapkan', label: 'Siap UKOM' },
+          belumLaporAk: false,
+          bisaDiajukan: false,
+        },
+        {
+          id: 22,
+          nama: 'Yoga',
+          jabatan: 'Pranata Komputer Ahli Muda',
+          status: { key: 'verifikasi', label: 'Proses Verifikasi' },
+          belumLaporAk: false,
+          bisaDiajukan: false,
+        },
+        {
+          id: 23,
+          nama: 'Fitri',
+          jabatan: 'Arsiparis Terampil',
+          status: { key: 'belum', label: 'Belum mengusulkan' },
+          belumLaporAk: true,
+          bisaDiajukan: true,
+        },
+      ],
+    },
     ...part,
   });
 
-  it('FR-SATKER-5, FR-SATKER-15 shows scope, counts, chart and the way to each proposal', async () => {
+  it('FR-SATKER-5, FR-SATKER-15 shows the province: summary, queue, tracking and pegawai', async () => {
     const { wrapper } = await dashboard(ACTORS.admin_satker, data());
-    expect(wrapper.get('main').classes()).not.toContain('page-content--flush');
-    expect(wrapper.get('.page-header-desc').text()).toContain(
-      'Cakupan: Provinsi - Provinsi Jawa Barat. Ringkasan ini hanya berisi usulan yang Anda ajukan.',
+    expect(wrapper.get('main').classes()).toContain('page-content--flush');
+    expect(wrapper.get('.level-badge').text()).toBe('Admin Provinsi');
+    expect(wrapper.get('[data-value="wilayah"]').text()).toBe('BPS Provinsi Jawa Barat');
+    expect(wrapper.get('[data-value="filter-note"]').text()).toBe(
+      'Seluruh data di bawah mengikuti JF yang dipilih.',
     );
-    const count = (stat: string) => wrapper.get(`[data-stat="${stat}"] .stat-count`).text();
-    expect(['total', 'verifikasi', 'perbaikan', 'draf'].map(count)).toEqual(['3', '2', '1', '1']);
+    const ringkasan = wrapper.get('[data-section="ringkasan"]');
+    expect(ringkasan.get('.tj-donut-text').text()).toBe('72%');
+    expect(ringkasan.text()).toContain('18 dari 25 usulan');
 
-    const bar = wrapper.get('[data-chart="satker-per-status"] [data-bar="perbaikan"]');
-    expect(bar.get('.dash-bar-value').text()).toBe('1');
-    expect(bar.get('.dash-bar-fill').attributes('style')).toContain('width: 50%');
+    const antrean = wrapper.get('[data-section="antrean"]');
+    expect(antrean.get('h2').text()).toBe('Antrean Verifikasi');
+    expect(antrean.get('[data-value="antrean-total"]').text()).toBe('6 berkas menunggu verifikasi');
+    const row = (key: string) => wrapper.get(`[data-antrean="${key}"]`);
+    expect(
+      row('angka_kredit-4')
+        .findAll('td')
+        .map((td) => td.text()),
+    ).toEqual(['Rina', 'BPS Kota Bandung', 'Angka Kredit', 'Menunggu 8 hari', 'Lihat']);
+    expect(row('angka_kredit-4').find('.sa-lama').exists()).toBe(true);
+    expect(row('angka_kredit-4').get('a').attributes('href')).toBe('/satker/angka-kredit/4');
+    expect(row('usulan-7').get('a').attributes('href')).toBe('/satker/pelacakan/7');
+    expect(row('usulan-7').text()).toContain('3 hari');
+    expect(row('usulan-7').find('.sa-lama').exists()).toBe(false);
+    // Submitted by another Admin: not opened here
+    expect(row('usulan-9').find('a').exists()).toBe(false);
+    expect(row('usulan-9').text()).toContain('Diajukan admin lain');
+    expect(row('usulan-11').text()).toContain('Hari ini');
 
-    const links = wrapper.findAll('[data-section="usulan-dalam-proses"] tbody a');
-    expect(links.map((link) => [link.text(), link.attributes('href')])).toEqual([
-      ['Lengkapi draf', '/satker/pengajuan/1'],
-      ['Perbaiki', '/satker/pengajuan/2'],
-      ['Lihat status', '/satker/pelacakan/3'],
+    const tracking = wrapper.get('[data-section="tracking"]');
+    expect(tracking.get('h2').text()).toBe('Tracking per Kabupaten/Kota');
+    expect(tracking.get('[data-value="tracking-meta"]').text()).toBe('Jawa Barat');
+    expect(tracking.text()).toContain('8 dari 10 · 80%');
+
+    const pegawai = wrapper.get('[data-section="pegawai-wilayah"]');
+    expect(pegawai.get('h2').text()).toBe('Pegawai di Wilayah');
+    expect(
+      pegawai.findAll('li').map((li) => li.findAll('.sa-status').map((badge) => badge.text())),
+    ).toEqual([['Siap UKOM'], ['Proses Verifikasi'], ['Belum mengusulkan', 'Belum Lapor AK']]);
+    expect(pegawai.findAll('[data-action="ajukan"]').map((a) => a.attributes('href'))).toEqual([
+      '/satker/pengajuan/baru/23',
     ]);
+    expect(pegawai.get('[data-action="semua-pegawai"]').text()).toBe('Lihat semua (9 pegawai)');
+    expect(pegawai.get('[data-action="semua-pegawai"]').attributes('href')).toBe(
+      '/satker/pengajuan/pilih-pegawai',
+    );
     expect(wrapper.find('[data-section="provinsi-kosong"]').exists()).toBe(false);
+    expect(wrapper.find('[data-section="tren"]').exists()).toBe(false);
   });
 
-  it('FR-SATKER-5 warns when the province is empty', async () => {
+  it('FR-SATKER-5 names the JF and the province when filtered, and keeps it in the address', async () => {
+    const { wrapper, router, calls } = await dashboard(
+      ACTORS.admin_satker,
+      data({ jf: 'Statistisi' }),
+    );
+    expect(wrapper.get('[data-value="filter-note"]').text()).toBe(
+      'Menampilkan data Jabatan Fungsional Statistisi di Provinsi Jawa Barat.',
+    );
+    expect(wrapper.get('[data-section="antrean"] h2').text()).toBe('Antrean Verifikasi Statistisi');
+    expect(wrapper.get('[data-value="antrean-total"]').text()).toBe(
+      '6 berkas Statistisi menunggu verifikasi',
+    );
+    expect(wrapper.get('[data-value="tracking-meta"]').text()).toBe('18 dari 25 · Jawa Barat');
+    expect(wrapper.get('[data-section="pegawai-wilayah"] h2').text()).toBe(
+      'Pegawai Statistisi di Wilayah',
+    );
+
+    await wrapper.get('#tj-jf').setValue('Pranata Komputer');
+    await flushPromises();
+    expect(router.currentRoute.value.query).toEqual({ jf: 'Pranata Komputer' });
+    expect(calls('GET')).toContain('/api/dashboard?jf=Pranata+Komputer');
+  });
+
+  it('FR-SATKER-5 warns when the province is empty and says when there are no proposals', async () => {
     const { wrapper } = await dashboard(
       ACTORS.admin_satker,
-      data({ provinsi: null, dalamProses: [] }),
+      data({
+        provinsi: null,
+        unitKerja: null,
+        ringkasan: { total: 0, selesai: 0, persenSelesai: 0, perStatus: [] },
+        antrean: { total: 0, items: [] },
+        tracking: [],
+        pegawai: { total: 0, items: [] },
+      }),
     );
     expect(wrapper.get('[data-section="provinsi-kosong"]').text()).toContain(
-      'Provinsi akun Anda belum diisi.',
+      'Provinsi akun Anda belum diisi',
     );
-    expect(wrapper.text()).toContain('Belum ada usulan yang Anda ajukan.');
+    expect(wrapper.get('[data-section="empty-jf"]').text()).toContain(
+      'Belum ada usulan di provinsi ini',
+    );
+    for (const section of ['ringkasan', 'antrean', 'tracking']) {
+      expect(wrapper.find(`[data-section="${section}"]`).exists()).toBe(false);
+    }
+    expect(wrapper.get('[data-section="pegawai-wilayah"]').text()).toContain(
+      'Belum ada pegawai di wilayah ini.',
+    );
   });
 });
 
