@@ -4,7 +4,7 @@
 
 Tahap 2A dari revamp UI semua role. Cakupannya role `tim_jf` (Tim Pembinaan JF BPS RI Pusat): menu baru, dashboard khusus Tim JF, review Pelaporan Angka Kredit, fitur baru Tabulasi, gaya halaman Tim JF lain, dan data dummy tambahan. Hak akses Tim JF tidak berubah, kecuali akses baru untuk review laporan dan Tabulasi.
 
-Mockup tidak ikut terlampir di permintaan. Tata letak dibuat dari deskripsi tugas dan gaya tahap 1.
+Mockup tidak ikut terlampir di permintaan awal, jadi versi pertama dashboard dibuat dari deskripsi tugas. Setelah mockup diterima, tata letak dashboard disesuaikan dengan mockup (lihat bagian 2).
 
 ## Ringkasan
 
@@ -50,12 +50,12 @@ Komponen baru `DashboardTimJf.vue`. Super Admin tetap memakai `DashboardStaff.vu
 | Bagian | Isi |
 |---|---|
 | Sapaan | "SELAMAT DATANG", nama user, tagline "Bersama membina, mengembangkan, dan mewujudkan ASN yang profesional." |
-| Filter | "Jabatan Fungsional" ("Semua JF" dan 33 JF dari `JABATAN_FUNGSIONAL`), link "Reset Filter", teks "Seluruh data di bawah mengikuti JF yang dipilih." Pilihan disimpan di query `?jf=` dan dikirim ke server |
-| Ringkasan | Donut persentase usulan selesai, "Usulan selesai N", "N dari T usulan". Di kanan: "Alur Usulan", satu bar bertumpuk per status dengan warna `--s-*-bar`, legenda berisi jumlah, dan "Total: T usulan". Draf tidak dihitung |
-| Tracking Progress Usulan | 5 satker dengan usulan terbanyak, masing-masing "selesai dari total · persen" dan progress bar. Satker diambil dari satker pegawai yang diusulkan saat ini |
-| Perlu Perhatian | Usulan berstatus verifikasi (badge "Menunggu X hari") dan perbaikan (badge "Perlu perbaikan"), paling lama di atas, maksimal 4 baris dengan tombol "Buka". Header berisi "N usulan tertunda" dan link "Lihat semua" |
-| Tren Usulan 12 Bulan Terakhir | Line chart SVG buatan sendiri (tanpa library) berisi jumlah usulan per bulan menurut `submittedAt` (WIB). Bulan tertinggi ditandai titik oranye dan angkanya. Ada tabel tersembunyi untuk pembaca layar |
-| Pengguna | Akun aktif per role: Pegawai, Admin Provinsi, Admin JF, Super Admin. Tanpa "Pimpinan", tanpa tombol "Tambah Admin Provinsi", dan tidak ikut filter JF |
+| Filter | Satu baris: label "Jabatan Fungsional", dropdown berikon cari ("Semua JF" dan 33 JF dari `JABATAN_FUNGSIONAL`), dan "Reset Filter" di ujung kanan. Teks "Seluruh data di bawah mengikuti JF yang dipilih." di bawah kartu. Pilihan disimpan di query `?jf=` dan dikirim ke server |
+| Ringkasan | Kartu selebar penuh. Donut biru persentase usulan selesai, "Usulan selesai N", "N dari T usulan", lalu garis pemisah. Di kanan: "Alur Usulan" dengan "Total: T usulan" di ujung judul, satu bar bertumpuk per status dengan warna `--s-*-bar`, dan legenda satu baris berisi jumlah. Draf tidak dihitung |
+| Tracking Progress Usulan | Kiri baris kedua. "N pengusul utama" di ujung judul; 5 satker dengan usulan terbanyak, masing-masing "selesai dari total · persen" dan progress bar. Satker diambil dari satker pegawai yang diusulkan saat ini |
+| Perlu Perhatian | Kanan baris kedua. Usulan berstatus verifikasi (badge merah "Menunggu X hari") dan perbaikan (badge oranye "Perlu perbaikan"), paling lama di atas, maksimal 4 baris dengan link "Buka". Ujung judul berisi "N usulan tertunda · Lihat semua" ("Lihat semua" tidak ada di mockup, tetapi diminta tugas) |
+| Tren Usulan 12 Bulan Terakhir | Kiri baris ketiga, lebih lebar. Rentang bulan ("Jan – Des 2026") di ujung judul. Line chart SVG buatan sendiri (tanpa library) berisi jumlah usulan per bulan menurut `submittedAt` (WIB), dengan garis grid putus-putus, area bergradasi, dan label bulan berselang. Bulan tertinggi ditandai titik biru dan labelnya ditebalkan; angka per bulan muncul sebagai tooltip dan di tabel tersembunyi untuk pembaca layar. Di layar kecil, label bulan diperbesar dan label terakhir yang berdempetan disembunyikan |
+| Pengguna | Kanan baris ketiga. Daftar akun aktif per role (label di kiri, angka berformat `id-ID` di kanan): Pegawai, Admin Provinsi, Admin JF, Super Admin. Tanpa "Pimpinan", tanpa tombol "Tambah Admin Provinsi", dan tidak ikut filter JF |
 | Empty state | Kalau JF terpilih tidak punya usulan: "Belum ada usulan JF X" dengan link "Tampilkan semua JF". Kartu Pengguna tetap tampil |
 
 Aturan perhitungan:
@@ -214,7 +214,7 @@ Seed tetap deterministik dan idempotent: usulan dikunci lewat `nomorSurat`, dan 
 | `backend/test/angka-kredit.spec.ts` | Pesan production Harmonis tidak lagi menyebut SSO/SIMPEG |
 | `backend/test/seed.spec.ts` | Sebaran usulan historis (12 bulan 2026, minimal 7 JF, minimal 10 satker); status review laporan beserta reviewer dan catatan |
 | `backend/test/roles.spec.ts` | 7 route baru di route matrix |
-| `frontend/src/pages/dashboard-pages.spec.ts` (+4) | Semua kartu dashboard Tim JF; filter JF di URL dan dikirim ke server, serta Reset Filter; "Buka" dan "Lihat semua" membuka Verifikasi; empty state JF dengan kartu Pengguna tetap tampil |
+| `frontend/src/pages/dashboard-pages.spec.ts` (+4) | Semua kartu dashboard Tim JF (termasuk rentang bulan, label bulan berselang, bulan puncak, dan format angka `14.820`); filter JF di URL dan dikirim ke server, serta Reset Filter; "Buka" dan "Lihat semua" membuka Verifikasi; empty state JF dengan kartu Pengguna tetap tampil |
 | `frontend/src/pages/laporan-ak-pages.spec.ts` (4) | Daftar dan filter; detail, bukti, Perlu Perbaikan wajib catatan, hasil review; Diterima; bukan halaman pegawai dan Admin Satker |
 | `frontend/src/pages/tabulasi-pages.spec.ts` (3) | Tabel per provinsi dan baris total; filter di URL dan link ekspor mengikuti filter; empty state; bukan halaman pegawai dan Admin Satker |
 | `frontend/src/pages/angka-kredit-pages.spec.ts` (+2) | Status review dan catatan di halaman pegawai; kirim ulang laporan Perlu Perbaikan dengan bukti baru |
@@ -274,7 +274,8 @@ Tidak ada dependency baru dan tidak ada file yang dihapus (selain `dev.db` di K6
 
 ## Catatan untuk tahap berikutnya
 
-- **Mockup tahap 2A belum diterima.** Tata letak dashboard dan halaman baru mungkin perlu disesuaikan setelah mockup ada.
+- **Mockup yang diterima hanya untuk dashboard Tim JF**, dan dashboard sudah disesuaikan dengannya. Halaman Pelaporan Angka Kredit, Tabulasi, dan halaman Tim JF lain masih mengikuti gaya tahap 1 dan mungkin perlu disesuaikan bila ada mockup-nya.
+- **Perbedaan yang disengaja dari mockup dashboard:** tanpa baris "Pimpinan" dan tombol "Tambah Admin Provinsi"; ada link "Lihat semua" di Perlu Perhatian; "Reset Filter" berwarna abu-abu saat belum ada filter; angka dari data asli.
 - **Super Admin** sudah boleh membuka review laporan dan Tabulasi di server, tetapi belum ada menunya. Tambahkan di tahap Super Admin.
 - **Angka dashboard Admin Satker dan Super Admin naik** karena usulan historis, walaupun kodenya tidak diubah. Contohnya Admin Satker 32 sekarang punya 7 usulan, bukan 3. Kartu Aktivitas Terakhir milik pegawai yang mendapat usulan historis juga bisa menampilkan log lama.
 - **`.stat-card`** di dashboard Admin Satker masih memakai garis aksen atas. Rapikan saat revamp Admin Satker.

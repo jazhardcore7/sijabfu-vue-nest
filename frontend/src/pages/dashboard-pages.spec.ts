@@ -537,7 +537,7 @@ describe('Tim JF dashboard', () => {
     },
     tren: MONTHS.map((month, i) => ({ label: `${month} 2026`, value: i === 6 ? 9 : i % 3 })),
     pengguna: [
-      { key: 'pegawai', label: 'Pegawai', value: 20 },
+      { key: 'pegawai', label: 'Pegawai', value: 14820 },
       { key: 'admin_satker', label: 'Admin Provinsi', value: 20 },
       { key: 'tim_jf', label: 'Admin JF', value: 20 },
       { key: 'super_admin', label: 'Super Admin', value: 19 },
@@ -581,7 +581,7 @@ describe('Tim JF dashboard', () => {
 
     const attn = wrapper.get('[data-section="perlu-perhatian"]');
     expect(attn.get('[data-value="tertunda"]').text()).toBe('8 usulan tertunda');
-    expect(attn.findAll('li .status-badge').map((b) => b.text())).toEqual([
+    expect(attn.findAll('li .tj-badge').map((b) => b.text())).toEqual([
       'Perlu perbaikan',
       'Menunggu 7 hari',
     ]);
@@ -591,11 +591,25 @@ describe('Tim JF dashboard', () => {
     ]);
     expect(attn.get('[data-action="lihat-semua"]').attributes('href')).toBe('/verifikasi');
 
-    const tren = wrapper.get('[data-section="tren"]');
-    expect(tren.findAll('.tj-axis').map((t) => t.text())).toEqual(MONTHS);
-    expect(tren.findAll('.tj-peak')).toHaveLength(1);
-    expect(tren.get('[data-peak]').text()).toBe('9');
+    expect(wrapper.get('[data-section="tracking"]').text()).toContain('2 pengusul utama');
 
+    const tren = wrapper.get('[data-section="tren"]');
+    expect(tren.get('[data-value="rentang"]').text()).toBe('Jan – Des 2026');
+    // Every other month, the last one and the highest one (July, 9)
+    expect(tren.findAll('.tj-axis').map((t) => t.text())).toEqual([
+      'Jan',
+      'Mar',
+      'Mei',
+      'Jul',
+      'Sep',
+      'Nov',
+      'Des',
+    ]);
+    expect(tren.findAll('.tj-peak')).toHaveLength(1);
+    expect(tren.get('[data-peak]').text()).toBe('Jul');
+    expect(tren.findAll('tr').map((tr) => tr.text())).toHaveLength(12);
+
+    expect(wrapper.get('[data-role="pegawai"]').text()).toBe('Pegawai14.820');
     const pengguna = wrapper.get('[data-section="pengguna"]').text();
     for (const label of ['Pegawai', 'Admin Provinsi', 'Admin JF', 'Super Admin']) {
       expect(pengguna).toContain(label);
