@@ -1,4 +1,5 @@
 import type { NotificationItem } from '../stores/notifications';
+import type { AngkaKreditNilai } from './angka-kredit';
 import type { PageMeta, UsulanListItem } from './staff';
 import type { StatusKey, TrackerData } from './usulan';
 
@@ -11,14 +12,22 @@ export interface ChartBar {
 
 export interface PegawaiDashboardData {
   type: 'pegawai';
+  identitas: { jabatan: string | null; unitKerja: string | null };
   usulan:
     | (Pick<TrackerData, 'progress' | 'stages'> &
         Pick<
           TrackerData['usulan'],
           'statusKey' | 'statusLabel' | 'hasilVerifikasi' | 'jenisUsulan' | 'catatan'
-        >)
+        > & {
+          /** False when an Admin Satker submitted it. */
+          diajukanSendiri: boolean;
+        })
     | null;
-  notifications: NotificationItem[];
+  /** Latest status changes of own proposals, newest first. */
+  aktivitas: { id: number; judul: string; catatan: string | null; createdAt: string }[];
+  angkaKredit: AngkaKreditNilai | null;
+  /** The yearly report of this year. */
+  laporan: { tahun: number; terkirim: boolean };
 }
 
 export interface SatkerDashboardData {

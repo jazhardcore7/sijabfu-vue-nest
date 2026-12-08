@@ -10,7 +10,8 @@ import {
   type SatkerTipe,
   type StatusKey,
 } from '../common/domain';
-import type { Prisma, SsoSyncLog, User } from '../generated/prisma/client';
+import { tahunBerjalan } from '../angka-kredit/angka-kredit.service';
+import type { AngkaKredit, Prisma, SsoSyncLog, User } from '../generated/prisma/client';
 import {
   NotificationsService,
   type NotificationItem,
@@ -28,15 +29,24 @@ export interface ChartBar {
 
 export interface PegawaiDashboard {
   type: 'pegawai';
+  identitas: Pick<User, 'jabatan' | 'unitKerja'>;
   /** The latest submitted proposal, as on Pelacakan Status. */
   usulan:
     | (Pick<TrackerDetail, 'progress' | 'stages'> &
         Pick<
           TrackerDetail['usulan'],
           'statusKey' | 'statusLabel' | 'hasilVerifikasi' | 'jenisUsulan' | 'catatan'
-        >)
+        > & {
+          /** False when an Admin Satker submitted it. */
+          diajukanSendiri: boolean;
+        })
     | null;
-  notifications: NotificationItem[];
+  /** The latest status changes of the pegawai's proposals, newest first. */
+  aktivitas: { id: number; judul: string; catatan: string | null; createdAt: Date }[];
+  /** Null until the first sync from Harmonis. */
+  angkaKredit: Pick<AngkaKredit, 'nilai' | 'syncedAt'> | null;
+  /** The yearly report of this year (Pelaporan Angka Kredit). */
+  laporan: { tahun: number; terkirim: boolean };
 }
 
 export interface SatkerDashboard {
@@ -74,6 +84,7 @@ export interface StaffDashboard {
 }
 
 const LATEST_NOTIFICATIONS = 5;
+const LATEST_ACTIVITY = 5;
 const IN_PROCESS = 10;
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
 const WIB_OFFSET_MS = 7 * 3_600_000;
@@ -94,8 +105,22 @@ export class DashboardService {
       orderBy: { id: 'desc' },
     });
     const statusKey = usulan?.statusKey as StatusKey;
+    const logs = await this.prisma.usulanStatusLog.findMany({
+      where: { usulan: { userId: user.id } },
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+      take: LATEST_ACTIVITY,
+    });
+    const tahun = tahunBerjalan();
+    const angkaKredit = await this.prisma.angkaKredit.findUnique({
+      where: { userId: user.id },
+      select: { nilai: true, syncedAt: true },
+    });
+    const laporan = await this.prisma.laporanAngkaKredit.count({
+      where: { userId: user.id, tahun },
+    });
     return {
       type: 'pegawai',
+      identitas: { jabatan: user.jabatan, unitKerja: user.unitKerja },
       usulan: usulan && {
         statusKey,
         statusLabel: statusLabel(statusKey),
@@ -104,8 +129,16 @@ export class DashboardService {
         catatan: usulan.catatan,
         progress: PROGRESS[statusKey],
         stages: stagesAt(statusKey),
+        diajukanSendiri: usulan.submittedById === user.id,
       },
-      notifications: await this.notifications.latest(user, LATEST_NOTIFICATIONS),
+      aktivitas: logs.map((log) => ({
+        id: log.id,
+        judul: aktivitasJudul(log.fromStatus, log.toStatus, log.actorId !== user.id),
+        catatan: log.catatan,
+        createdAt: log.createdAt,
+      })),
+      angkaKredit,
+      laporan: { tahun, terkirim: laporan > 0 },
     };
   }
 
@@ -222,6 +255,17 @@ export class DashboardService {
       new Map(groups.map((g) => [g.role, g._count])),
     );
   }
+}
+
+/** What a status change means for the pegawai (Aktivitas Terakhir). */
+function aktivitasJudul(from: string | null, to: string, byAdmin: boolean): string {
+  if (from === null) return byAdmin ? 'Usulan dikirim oleh Admin Satuan Kerja' : 'Usulan dikirim';
+  if (from === 'perbaikan' && to === 'verifikasi') return 'Usulan dikirim ulang setelah perbaikan';
+  if (from === 'verifikasi' && to === 'disetujui') return 'Berkas dinyatakan Memenuhi Syarat (MS)';
+  if (from === 'verifikasi' && to === 'perbaikan') return 'Berkas perlu perbaikan (TMS)';
+  if (from === 'disetujui' && to === 'ditetapkan') return 'Surat usulan diterbitkan';
+  if (from === 'ditetapkan' && to === 'selesai') return 'Sertifikat UKOM diunggah';
+  return `Status dikembalikan ke ${statusLabel(to)}`;
 }
 
 /** One bar per label, in the order of the labels. */

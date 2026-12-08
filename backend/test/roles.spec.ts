@@ -60,6 +60,7 @@ const STAFF: Role[] = ['tim_jf', 'super_admin'];
 const MATRIX: [string, Role[]][] = [
   ['/api/auth/me', ALL],
   ['/api/pelacakan', ['pegawai']],
+  ['/api/angka-kredit', ['pegawai']],
   ['/api/satker/pegawai', ['admin_satker']],
   ['/api/satker/usulan', ['admin_satker']],
   ['/api/satker/pelacakan', ['admin_satker']],
@@ -94,6 +95,10 @@ const OTHER_ROUTES: [
   ['post', '/api/pengajuan', ['pegawai_pusat'], 422],
   ['post', '/api/pengajuan/kirim-ulang', ['pegawai_pusat'], 422],
   ['post', '/api/pengajuan/sinkron', ['pegawai_pusat'], 200],
+  // Pelaporan Angka Kredit: every pegawai, own data only (angka-kredit.spec.ts)
+  ['post', '/api/angka-kredit/sinkron', ['pegawai'], 200],
+  ['post', '/api/angka-kredit/laporan', ['pegawai'], 422],
+  ['get', '/api/angka-kredit/laporan/2026/bukti', ['pegawai'], 404],
   ['get', '/api/satker/pegawai/99999', ['admin_satker'], 404],
   ['post', '/api/satker/pegawai/99999/sinkron', ['admin_satker'], 404],
   ['post', '/api/satker/usulan', ['admin_satker'], 422],

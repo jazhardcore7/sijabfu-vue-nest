@@ -9,7 +9,7 @@ afterEach(() => {
   localStorage.clear();
 });
 
-const PEGAWAI = [
+const SATKER = [
   'Dashboard',
   'Pengajuan Usulan',
   'Pelacakan Status',
@@ -17,11 +17,13 @@ const PEGAWAI = [
   'Tim Kerja',
   'Chat Box',
 ];
+// Pelaporan Angka Kredit is for every pegawai, Pusat and Daerah
+const PEGAWAI = [...SATKER.slice(0, 3), 'Pelaporan Angka Kredit', ...SATKER.slice(3)];
 const MENUS: Record<keyof typeof ACTORS, string[]> = {
   pegawai_pusat: PEGAWAI,
   pegawai_daerah: PEGAWAI.filter((label) => label !== 'Pengajuan Usulan'),
   pegawai_tanpa_satker: PEGAWAI.filter((label) => label !== 'Pengajuan Usulan'),
-  admin_satker: PEGAWAI,
+  admin_satker: SATKER,
   tim_jf: [
     'Dashboard',
     'Verifikasi Berkas Usulan Pegawai',

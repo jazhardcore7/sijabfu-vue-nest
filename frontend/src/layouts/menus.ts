@@ -14,6 +14,7 @@ const MENUS: Record<Role, MenuItem[]> = {
     { label: 'Dashboard', route: 'dashboard', icon: 'dashboard' },
     { label: 'Pengajuan Usulan', route: 'pengajuan', icon: 'file-plus' },
     { label: 'Pelacakan Status', route: 'pelacakan-status', icon: 'activity' },
+    { label: 'Pelaporan Angka Kredit', route: 'angka-kredit', icon: 'clipboard-check' },
     { label: 'Regulasi', route: 'regulasi', icon: 'book' },
     { label: 'Tim Kerja', route: 'tim-kerja', icon: 'users' },
     { label: 'Chat Box', route: 'chat.index', icon: 'message' },

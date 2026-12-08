@@ -1,4 +1,5 @@
 import { ROLE_LABELS, STATUS_LABELS, type StatusKey } from '../src/common/domain';
+import { tahunBerjalan } from '../src/angka-kredit/angka-kredit.service';
 import {
   DashboardService,
   type ChartBar,
@@ -68,21 +69,86 @@ describe('Dashboard', () => {
       expect(usulan?.stages.map(({ state }) => state)).toEqual(states);
     });
 
-    it('FR-DASH-3 lists the 5 latest notifications, and nothing of others', async () => {
-      const pegawai = await createUser(app, ACTORS.pegawai_pusat);
+    it('FR-DASH-3 shows identity, angka kredit and the report of this year', async () => {
+      const pegawai = await createUser(app, {
+        ...ACTORS.pegawai_pusat,
+        jabatan: 'Statistisi Ahli Pertama',
+        unitKerja: 'BPS RI Pusat',
+      });
       const other = await createUser(app, ACTORS.pegawai_pusat);
       await createUsulan(app, other, 'verifikasi');
-      expect(await open(pegawai)).toEqual({ type: 'pegawai', usulan: null, notifications: [] });
+      const tahun = tahunBerjalan();
+      expect(await open(pegawai)).toEqual({
+        type: 'pegawai',
+        identitas: { jabatan: 'Statistisi Ahli Pertama', unitKerja: 'BPS RI Pusat' },
+        usulan: null,
+        aktivitas: [],
+        angkaKredit: null,
+        laporan: { tahun, terkirim: false },
+      });
 
+      const syncedAt = new Date('2026-12-02T00:00:00Z');
+      await prisma.angkaKredit.create({ data: { userId: pegawai.id, nilai: 62.5, syncedAt } });
+      const laporan = (userId: number, year: number) =>
+        prisma.laporanAngkaKredit.create({
+          data: {
+            userId,
+            tahun: year,
+            angkaKredit: 62.5,
+            buktiPath: 'angka-kredit/uji.pdf',
+            buktiName: 'bukti.pdf',
+            buktiSize: 14,
+            submittedAt: new Date(),
+          },
+        });
+      await laporan(pegawai.id, tahun - 1);
+      await laporan(other.id, tahun);
+      let data = await open<PegawaiDashboard>(pegawai);
+      expect(data.angkaKredit).toEqual({ nilai: 62.5, syncedAt: syncedAt.toISOString() });
+      expect(data.laporan).toEqual({ tahun, terkirim: false });
+
+      await laporan(pegawai.id, tahun);
+      data = await open<PegawaiDashboard>(pegawai);
+      expect(data.laporan).toEqual({ tahun, terkirim: true });
+    });
+
+    it('FR-DASH-3 lists the 5 latest status changes of own proposals as Aktivitas', async () => {
+      const pegawai = await createUser(app, ACTORS.pegawai_pusat);
+      const other = await createUser(app, ACTORS.pegawai_pusat);
       const machine = app.get(UsulanStateMachine);
       const timJf = await createUser(app, ACTORS.tim_jf);
-      for (let i = 0; i < 6; i++) {
-        const usulan = await createUsulan(app, pegawai, 'verifikasi');
-        await machine.decide(usulan, timJf, 'ms', `Catatan ${i}`);
-      }
-      const { notifications } = await open<PegawaiDashboard>(pegawai);
-      expect(notifications).toHaveLength(5);
-      expect(notifications[0].pesan).toContain('Catatan 5');
+      await machine.submit(await createUsulan(app, other, null), other);
+
+      const first = await createUsulan(app, pegawai, null);
+      await machine.submit(first, pegawai);
+      await machine.decide(first, timJf, 'tms', 'SKP belum lengkap');
+      await machine.resubmit(first, pegawai);
+      await machine.decide(first, timJf, 'ms', 'Lengkap');
+      await machine.issueSurat(first, timJf, 'usulan/uji/surat.pdf');
+      await machine.complete(first, timJf, 'usulan/uji/sertifikat.pdf', 'Lulus');
+
+      const { aktivitas, usulan } = await open<PegawaiDashboard>(pegawai);
+      expect(usulan).toMatchObject({ statusKey: 'selesai', diajukanSendiri: true });
+      expect(aktivitas.map(({ judul, catatan }) => [judul, catatan])).toEqual([
+        ['Sertifikat UKOM diunggah', null],
+        ['Surat usulan diterbitkan', null],
+        ['Berkas dinyatakan Memenuhi Syarat (MS)', 'Lengkap'],
+        ['Usulan dikirim ulang setelah perbaikan', null],
+        ['Berkas perlu perbaikan (TMS)', 'SKP belum lengkap'],
+      ]);
+    });
+
+    it('FR-SATKER-6 tells a Pegawai Daerah that the Admin Satker submitted it', async () => {
+      const admin = await createUser(app, ACTORS.admin_satker);
+      const pegawai = await createUser(app, ACTORS.pegawai_daerah);
+      const usulan = await createUsulan(app, pegawai, null, { submittedById: admin.id });
+      await app.get(UsulanStateMachine).submit(usulan, admin);
+
+      const data = await open<PegawaiDashboard>(pegawai);
+      expect(data.usulan).toMatchObject({ statusKey: 'verifikasi', diajukanSendiri: false });
+      expect(data.aktivitas.map(({ judul }) => judul)).toEqual([
+        'Usulan dikirim oleh Admin Satuan Kerja',
+      ]);
     });
   });
 

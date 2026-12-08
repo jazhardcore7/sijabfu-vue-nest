@@ -40,6 +40,8 @@ model User {
   chatMessages    ChatMessage[]
   notifications   Notification[]
   ssoSyncLogs     SsoSyncLog[]
+  angkaKredit     AngkaKredit?
+  laporanAk       LaporanAngkaKredit[]
 
   @@index([satkerTipe])
   @@index([provinsiKode])
@@ -180,6 +182,39 @@ model SsoSyncLog {
   error              String?
 
   triggeredBy User @relation(fields: [triggeredById], references: [id])
+}
+
+// The latest angka kredit from Harmonis, one per pegawai
+model AngkaKredit {
+  id        Int      @id @default(autoincrement())
+  userId    Int      @unique
+  nilai     Float
+  syncedAt  DateTime
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id])
+}
+
+// One yearly report per pegawai. Review statuses come with the staff stage
+model LaporanAngkaKredit {
+  id          Int      @id @default(autoincrement())
+  userId      Int
+  tahun       Int
+  angkaKredit Float
+  buktiPath   String
+  buktiName   String
+  buktiSize   Int
+  catatan     String?
+  status      String   @default("terkirim")
+  submittedAt DateTime
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id])
+
+  @@unique([userId, tahun])
+  @@index([tahun])
 }
 
 model Session {

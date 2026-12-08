@@ -2,23 +2,41 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { verify } from 'argon2';
 import { seed } from '../prisma/seed';
+import { ANDI_NIP, BUDI_NIP, DEMO_ACCOUNTS } from '../prisma/seed-data';
 import { seedAccounts } from '../scripts/seed-accounts';
+import { tahunBerjalan } from '../src/angka-kredit/angka-kredit.service';
 import { BERKAS_PERSYARATAN } from '../src/common/domain';
+import { resolveSatker } from '../src/common/satker';
 import { storageRoot } from '../src/config/env';
+import type { User } from '../src/generated/prisma/client';
 import { PrismaService } from '../src/prisma/prisma.service';
 import { FAKE_DIRECTORY } from '../src/sso/fake-directory';
 import { createTestApp, createUser, newAgent, ssoLogin, type TestApp } from './support/app';
 
+const SITI_NIP = '199808182022032005';
+
+/** The transitions of usulan-state-machine.ts, without rollback (the seed has none). */
+const ALLOWED = new Set([
+  'null>verifikasi',
+  'verifikasi>disetujui',
+  'verifikasi>perbaikan',
+  'perbaikan>verifikasi',
+  'disetujui>ditetapkan',
+  'ditetapkan>selesai',
+]);
+
 describe('Seed data (PRD 6.3)', () => {
   let app: TestApp;
   let prisma: PrismaService;
+  let users: User[];
 
   beforeAll(async () => {
     app = await createTestApp();
     prisma = app.get(PrismaService);
     await seed(prisma);
-    // Nine password hashes: about 1 second alone, close to 5 next to the other test files
-  }, 30_000);
+    users = await prisma.user.findMany();
+    // One password hash for all, but files, logs and notifications for 18 proposals
+  }, 60_000);
   afterEach(() => {
     process.env.NODE_ENV = 'test';
   });
@@ -26,21 +44,26 @@ describe('Seed data (PRD 6.3)', () => {
     await app.close();
   });
 
-  it('creates the 9 demo accounts, the regulations and no known password', async () => {
-    const users = await prisma.user.findMany();
-    const count = (role: string) => users.filter((u) => u.role === role).length;
-    expect(users).toHaveLength(9);
-    expect([
-      count('pegawai'),
-      count('admin_satker'),
-      count('tim_jf'),
-      count('super_admin'),
-    ]).toEqual([6, 1, 1, 1]);
+  const byNip = (nip: string) => users.find((u) => u.nip === nip)!;
+  const ofRole = (role: string) => users.filter((u) => u.role === role);
+
+  it('creates 80 accounts, 20 per role, the regulations and no known password', async () => {
+    expect(users).toHaveLength(80);
+    expect(
+      ['pegawai', 'admin_satker', 'tim_jf', 'super_admin'].map((r) => ofRole(r).length),
+    ).toEqual([20, 20, 20, 20]);
     for (const user of users) expect(await verify(user.passwordHash, 'password')).toBe(false);
 
     const regulasi = await prisma.regulasi.findMany();
     expect(regulasi).toHaveLength(8);
     expect(regulasi.every((r) => r.filePath === null)).toBe(true);
+  }, 60_000);
+
+  it('keeps the 9 demo accounts with their NIP, role and satker', () => {
+    for (const { nip, role, satkerTipe, satkerKode, provinsiKode } of DEMO_ACCOUNTS) {
+      expect(byNip(nip)).toMatchObject({ role, satkerTipe, satkerKode, provinsiKode });
+      expect(byNip(nip).name).toBe(FAKE_DIRECTORY.find((p) => p.nip === nip)!.name);
+    }
   });
 
   it('has a fake directory of 10 people, two without a satker code', () => {
@@ -51,51 +74,186 @@ describe('Seed data (PRD 6.3)', () => {
     ]);
   });
 
-  it('gives Budi one proposal in verifikasi with eight dummy PDFs, and Siti none', async () => {
-    const usulan = await prisma.usulan.findMany({ include: { berkas: true, user: true } });
-    expect(usulan).toHaveLength(1);
-    expect(usulan[0].user.name).toContain('Budi');
-    expect(usulan[0].statusKey).toBe('verifikasi');
-    expect(usulan[0].berkas.map((b) => b.jenisPersyaratan).sort()).toEqual(
-      Object.keys(BERKAS_PERSYARATAN).sort(),
-    );
-    for (const berkas of usulan[0].berkas) {
-      const content = readFileSync(join(storageRoot(), berkas.filePath));
-      expect(content.length).toBe(berkas.size);
-      expect(content.toString('latin1')).toMatch(/^%PDF-[\s\S]*DOKUMEN DUMMY/);
+  it('gives every account a unique NIP and email and a valid satker', () => {
+    expect(new Set(users.map((u) => u.nip)).size).toBe(80);
+    expect(new Set(users.map((u) => u.email)).size).toBe(80);
+    for (const user of users) {
+      // Date of birth, TMT CPNS, sex (1 or 2; one demo NIP has 3), sequence
+      const [, born, tmt, sex] = /^(\d{8})(\d{6})(\d)\d{3}$/.exec(user.nip) ?? [];
+      expect([user.nip, Boolean(born && tmt)]).toEqual([user.nip, true]);
+      if (!DEMO_ACCOUNTS.some((d) => d.nip === user.nip)) expect(['1', '2']).toContain(sex);
+      const birthYear = Number(born.slice(0, 4));
+      expect(Number(tmt.slice(0, 4)) - birthYear).toBeGreaterThanOrEqual(20);
+      expect(Number(born.slice(4, 6))).toBeLessThanOrEqual(12);
+      expect(user.email).toMatch(/^[\w.]+@[\w.]+$/);
+
+      if (user.satkerKode) {
+        const satker = resolveSatker({ satkerKode: user.satkerKode });
+        expect([user.nip, user.satkerTipe, user.provinsiKode]).toEqual([
+          user.nip,
+          satker.satkerTipe,
+          satker.provinsiKode,
+        ]);
+      } else if (user.nip !== SITI_NIP) {
+        // Siti stays Pusat without a code (demo account)
+        expect([user.nip, user.satkerTipe, user.provinsiKode]).toEqual([user.nip, null, null]);
+      }
     }
+  });
+
+  it('spreads the roles over Pusat and the provinces', () => {
+    const pegawai = ofRole('pegawai');
+    const count = (tipe: string | null) => pegawai.filter((u) => u.satkerTipe === tipe).length;
+    expect(count('pusat')).toBe(8);
+    expect(count('provinsi') + count('kabkota')).toBe(11);
+    expect(count(null)).toBe(1);
+
+    const admins = ofRole('admin_satker');
+    expect(new Set(admins.map((u) => u.provinsiKode)).size).toBe(20);
+    expect(admins.every((u) => u.satkerTipe === 'provinsi')).toBe(true);
+    for (const daerah of pegawai.filter((u) => u.provinsiKode)) {
+      expect(admins.some((a) => a.provinsiKode === daerah.provinsiKode)).toBe(true);
+    }
+
+    for (const user of [...ofRole('tim_jf'), ...ofRole('super_admin')]) {
+      expect([user.nip, user.satkerTipe]).toEqual([user.nip, 'pusat']);
+    }
+    for (const user of ofRole('tim_jf')) {
+      expect(user.jabatan && user.bidang && user.kontak).toBeTruthy();
+    }
+  });
+
+  it('gives the pegawai 18 proposals over every status, with lawful histories', async () => {
+    const usulan = await prisma.usulan.findMany({
+      include: { berkas: true, statusLogs: { orderBy: { id: 'asc' } } },
+      orderBy: { id: 'asc' },
+    });
+    expect(usulan).toHaveLength(18);
+    const perStatus: Record<string, number> = {};
+    for (const { statusKey } of usulan) {
+      perStatus[statusKey ?? 'draf'] = (perStatus[statusKey ?? 'draf'] ?? 0) + 1;
+    }
+    expect(perStatus).toEqual({
+      draf: 2,
+      verifikasi: 5,
+      perbaikan: 3,
+      disetujui: 3,
+      ditetapkan: 2,
+      selesai: 3,
+    });
+
+    for (const item of usulan) {
+      const pegawai = users.find((u) => u.id === item.userId)!;
+      const submitter = users.find((u) => u.id === item.submittedById)!;
+      expect(pegawai.role).toBe('pegawai');
+      if (pegawai.satkerTipe === 'pusat') expect(submitter.id).toBe(pegawai.id);
+      else {
+        expect([submitter.role, submitter.provinsiKode]).toEqual([
+          'admin_satker',
+          pegawai.provinsiKode,
+        ]);
+      }
+
+      // Each log starts where the previous one ended, over allowed transitions only, in time order
+      let status: string | null = null;
+      let time = item.createdAt.getTime();
+      for (const log of item.statusLogs) {
+        expect(log.createdAt.getTime()).toBeGreaterThan(time);
+        time = log.createdAt.getTime();
+        expect(log.fromStatus).toBe(status);
+        expect(ALLOWED.has(`${log.fromStatus}>${log.toStatus}`)).toBe(true);
+        const actor = users.find((u) => u.id === log.actorId)!;
+        const bySubmitter = log.toStatus === 'verifikasi';
+        expect(bySubmitter ? actor.id === submitter.id : actor.role === 'tim_jf').toBe(true);
+        status = log.toStatus;
+      }
+      expect(status).toBe(item.statusKey);
+      expect(item.submittedAt === null).toBe(item.statusKey === null);
+      expect(item.suratUsulanPath !== null).toBe(['ditetapkan', 'selesai'].includes(status!));
+      expect(item.sertifikatPath !== null).toBe(status === 'selesai');
+
+      expect(item.berkas.map((b) => b.jenisPersyaratan).sort()).toEqual(
+        Object.keys(BERKAS_PERSYARATAN).sort(),
+      );
+      for (const berkas of item.berkas) {
+        const content = readFileSync(join(storageRoot(), berkas.filePath));
+        expect(content.length).toBe(berkas.size);
+        expect(content.toString('latin1')).toMatch(/^%PDF-[\s\S]*DOKUMEN DUMMY/);
+      }
+    }
+
+    // FR-PU-6: at most one proposal that is not selesai, and it is the latest
+    for (const pegawai of ofRole('pegawai')) {
+      const own = usulan.filter((u) => u.userId === pegawai.id);
+      const active = own.filter((u) => u.statusKey !== 'selesai');
+      expect(active.length).toBeLessThanOrEqual(1);
+      if (active.length) expect(active[0].id).toBe(own[own.length - 1].id);
+    }
+
+    const budi = usulan.filter((u) => u.userId === byNip(BUDI_NIP).id);
+    expect(budi.map((u) => u.statusKey)).toEqual(['verifikasi']);
+    expect(usulan.filter((u) => u.userId === byNip(SITI_NIP).id)).toEqual([]);
+    const andi = usulan.find((u) => u.userId === byNip(ANDI_NIP).id)!;
+    expect(andi.statusLogs.map((l) => l.toStatus)).toEqual([
+      'verifikasi',
+      'perbaikan',
+      'verifikasi',
+    ]);
+  });
+
+  it('gives angka kredit to 18 pegawai and a report of this year to 10, not Andi', async () => {
+    expect(await prisma.angkaKredit.count()).toBe(18);
+    const laporan = await prisma.laporanAngkaKredit.findMany({ where: { tahun: 2026 } });
+    expect(laporan).toHaveLength(10);
+    expect(laporan.some((l) => l.userId === byNip(ANDI_NIP).id)).toBe(false);
+    for (const { buktiPath, buktiSize } of await prisma.laporanAngkaKredit.findMany()) {
+      expect(readFileSync(join(storageRoot(), buktiPath)).length).toBe(buktiSize);
+    }
+    // The dashboard banner is for the current year: the dummy reports are of 2026
+    expect(tahunBerjalan(new Date('2026-12-08T00:00:00Z'))).toBe(2026);
+    expect(await prisma.notification.count({ where: { userId: byNip(ANDI_NIP).id } })).toBe(1);
   });
 
   it('can run again without duplicates or changed passwords', async () => {
     const before = await prisma.user.findMany();
+    const counts = async () => [
+      await prisma.usulan.count(),
+      await prisma.usulanStatusLog.count(),
+      await prisma.notification.count(),
+      await prisma.angkaKredit.count(),
+      await prisma.laporanAngkaKredit.count(),
+      await prisma.regulasi.count(),
+    ];
+    const first = await counts();
     await seed(prisma);
     expect(await prisma.user.findMany()).toEqual(before);
-    expect(await prisma.usulan.count()).toBe(1);
-    expect(await prisma.regulasi.count()).toBe(8);
-  });
+    expect(await counts()).toEqual(first);
+    expect(first[0]).toBe(18);
+  }, 30_000);
 
   it('FR-AUTH-1 every seeded account signs in through the fake SSO', async () => {
     for (const user of await prisma.user.findMany()) {
       expect([user.nip, (await ssoLogin(newAgent(app), user.nip)).status]).toEqual([user.nip, 200]);
     }
-  });
+  }, 60_000);
 
-  it('seed:accounts writes a working password for each demo account only', async () => {
+  it('seed:accounts writes a working password for each demo and dummy account only', async () => {
     const other = await createUser(app);
     const path = join(process.env.SIJABFU_TEST_DIR!, 'AKUN_UJI.md');
 
-    expect(await seedAccounts(prisma, path)).toBe(9);
+    expect(await seedAccounts(prisma, path)).toBe(80);
 
     const markdown = readFileSync(path, 'utf8');
     const rows = [...markdown.matchAll(/\| `(\d+)` \| `([A-Za-z0-9]{16})` \|/g)];
-    expect(rows).toHaveLength(9);
+    expect(rows).toHaveLength(80);
     for (const [, nip, password] of rows) {
       const user = await prisma.user.findUniqueOrThrow({ where: { nip } });
       expect(await verify(user.passwordHash, password)).toBe(true);
     }
     expect(markdown).not.toContain(other.nip);
     expect(await prisma.user.findUnique({ where: { id: other.id } })).toEqual(other);
-  });
+    // 80 hashes and 80 checks
+  }, 180_000);
 
   it('refuses both commands in production', async () => {
     process.env.NODE_ENV = 'production';

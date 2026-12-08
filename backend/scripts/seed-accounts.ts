@@ -13,19 +13,20 @@ import { BACKEND_ROOT, isProduction, loadEnv } from '../src/config/env';
 import type { PrismaClient, User } from '../src/generated/prisma/client';
 import { createPrismaClient } from '../src/prisma/create-client';
 import { FAKE_DIRECTORY } from '../src/sso/fake-directory';
+import { DUMMY_ACCOUNTS } from '../prisma/seed-data';
 
 const CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789';
 const ROLES = Object.keys(ROLE_LABELS);
 
 /**
- * Sets new random passwords on the demo accounts and writes them to a gitignored Markdown file.
+ * Sets new random passwords on the demo and dummy accounts and writes them to a gitignored Markdown file.
  * Passwords never go to the terminal. Returns the number of accounts updated.
  */
 export async function seedAccounts(prisma: PrismaClient, path: string): Promise<number> {
   if (isProduction()) throw new Error('Perintah ini hanya untuk environment local/testing.');
 
   const users = await prisma.user.findMany({
-    where: { nip: { in: FAKE_DIRECTORY.map((p) => p.nip) } },
+    where: { nip: { in: [...FAKE_DIRECTORY, ...DUMMY_ACCOUNTS].map((p) => p.nip) } },
   });
   if (users.length === 0) {
     throw new Error('Tidak ada akun demo. Jalankan seeder terlebih dahulu.');

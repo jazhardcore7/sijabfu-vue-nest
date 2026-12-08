@@ -152,7 +152,7 @@ async function logout() {
       </nav>
 
       <div class="sidebar-footer">
-        <div class="sidebar-footer-text">Tim Pembinaan JF BPS RI<br />© 2026 BPS RI</div>
+        <div class="sidebar-footer-text">Tim Pembinaan JF BPS RI · © 2026 BPS RI</div>
       </div>
     </aside>
 
@@ -187,7 +187,8 @@ async function logout() {
 
           <details class="nav-dropdown" data-layout="profile-menu">
             <summary class="profile-btn" :aria-label="`Profil ${auth.user.name}`">
-              <AppIcon name="user" /> <span class="profile-name">{{ auth.user.name }}</span>
+              <span class="profile-avatar"><AppIcon name="user" /></span>
+              <span class="profile-name">{{ auth.user.name }}</span>
               <span class="level-badge" :data-level="auth.user.role">{{
                 auth.user.roleLabel
               }}</span>

@@ -127,63 +127,157 @@ describe('FR-NOT-1 bell', () => {
 
 describe('FR-DASH-3 pegawai dashboard', () => {
   const usulan: PegawaiDashboardData['usulan'] = {
-    statusKey: 'disetujui',
-    statusLabel: 'Disetujui (MS)',
-    hasilVerifikasi: 'ms',
-    jenisUsulan: 'Inpassing',
-    catatan: 'Lengkap',
-    progress: 25,
+    statusKey: 'verifikasi',
+    statusLabel: 'Verifikasi',
+    hasilVerifikasi: 'tms',
+    jenisUsulan: 'Uji Kompetensi Kenaikan Jenjang',
+    catatan: null,
+    progress: 0,
+    diajukanSendiri: true,
     stages: [
-      { key: 'verifikasi', label: 'Verifikasi (Perbaikan)', desc: '', state: 'done' },
-      { key: 'disetujui', label: 'Disetujui (MS/TMS)', desc: '', state: 'active' },
+      { key: 'verifikasi', label: 'Verifikasi (Perbaikan)', desc: '', state: 'active' },
+      { key: 'disetujui', label: 'Disetujui (MS/TMS)', desc: '', state: 'pending' },
+      { key: 'ditetapkan', label: 'Ditetapkan', desc: '', state: 'pending' },
+      { key: 'selesai', label: 'Selesai', desc: '', state: 'pending' },
     ],
   };
   const data = (part: Partial<PegawaiDashboardData> = {}): PegawaiDashboardData => ({
     type: 'pegawai',
+    identitas: { jabatan: 'Statistisi Ahli Pertama', unitKerja: 'BPS RI Pusat' },
     usulan,
-    notifications: [],
+    aktivitas: [
+      {
+        id: 3,
+        judul: 'Usulan dikirim ulang setelah perbaikan',
+        catatan: null,
+        createdAt: '2026-12-02T01:45:00.000Z',
+      },
+      {
+        id: 2,
+        judul: 'Berkas perlu perbaikan (TMS)',
+        catatan: 'SKP belum ditandatangani',
+        createdAt: '2026-12-01T07:20:00.000Z',
+      },
+    ],
+    angkaKredit: { nilai: 62.5, syncedAt: '2026-12-02T00:00:00.000Z' },
+    laporan: { tahun: 2026, terkirim: false },
     ...part,
   });
 
-  it('FR-DASH-3 shows tracker, summary, notifications, hero figures and five services', async () => {
-    const { wrapper, router } = await dashboard(
-      ACTORS.pegawai_pusat,
-      data({ notifications: [notification(4)] }),
-      { 'POST /api/notifications/4/read': () => ({ body: { url: '/pelacakan-status' } }) },
-    );
+  it('FR-DASH-3 shows greeting, position, angka kredit, activity and the report banner', async () => {
+    const { wrapper, router } = await dashboard(ACTORS.pegawai_pusat, data());
     expect(wrapper.get('main').classes()).toContain('page-content--flush');
-    expect(wrapper.get('[role="progressbar"]').attributes('aria-valuenow')).toBe('25');
-    expect(wrapper.get('[data-stage="disetujui"]').attributes('data-state')).toBe('active');
-    const summary = wrapper.get('[data-section="ringkasan-status"]').text();
-    for (const text of ['Disetujui (MS)', 'MS', 'Inpassing', 'Catatan: Lengkap']) {
-      expect(summary).toContain(text);
-    }
-    expect(wrapper.findAll('.hero-stat-number').map((n) => n.text())).toEqual([
-      '500+',
-      '33',
-      '5',
-      '2026',
-    ]);
-    expect(wrapper.findAll('[data-service]')).toHaveLength(5);
+    expect(wrapper.get('.pd-head').text()).toContain('Nama Panjang Sekali');
+    expect(wrapper.get('[data-section="identitas"]').text()).toBe(
+      'Statistisi Ahli Pertama · BPS RI Pusat',
+    );
 
-    await click(wrapper, '[data-section="notifikasi-terbaru"] [data-notification="4"]');
-    expect(router.currentRoute.value.path).toBe('/pelacakan-status');
+    const posisi = wrapper.get('[data-section="posisi-usulan"]');
+    expect(posisi.text()).toContain('Uji Kompetensi Kenaikan Jenjang');
+    expect(posisi.get('.status-badge').text()).toBe('Sedang: Verifikasi');
+    expect(posisi.findAll('.pd-step-label').map((l) => l.text())).toEqual([
+      'Verifikasi',
+      'Disetujui',
+      'Ditetapkan',
+      'Selesai',
+    ]);
+    expect(posisi.get('[data-stage="verifikasi"]').attributes('data-state')).toBe('active');
+    expect(posisi.get('[data-section="langkah-berikutnya"]').text()).toBe(
+      'Langkah berikutnya: Berkas sedang diverifikasi oleh Tim Pembinaan JF.',
+    );
+
+    const ak = wrapper.get('[data-section="angka-kredit"]');
+    expect(ak.get('[data-angka-kredit]').text()).toBe('62,5');
+    expect(ak.text()).toContain('Sinkron dari Harmonis');
+    expect(ak.text()).toContain('Terakhir diperbarui: 2 Des 2026');
+
+    const aktivitas = wrapper.findAll('.pd-tl-item');
+    expect(aktivitas.map((item) => item.get('.pd-tl-title').text())).toEqual([
+      'Usulan dikirim ulang setelah perbaikan',
+      'Berkas perlu perbaikan (TMS)',
+    ]);
+    expect(aktivitas[0].get('time').text()).toBe('2 Des 2026 · 08:45');
+    expect(aktivitas[1].text()).toContain('Catatan: SKP belum ditandatangani');
+
+    const banner = wrapper.get('[data-section="banner-laporan"]');
+    expect(banner.text()).toContain('Laporan angka kredit tahun 2026 belum dikirim.');
+    await click(wrapper, '[data-section="banner-laporan"] a');
+    expect(router.currentRoute.value.name).toBe('angka-kredit');
   });
 
-  it('FR-DASH-3 offers "Ajukan usulan" and "Form Usulan" only to who may submit', async () => {
+  it('FR-DASH-3 links to the details, and hides the banner once the report is sent', async () => {
+    const { wrapper, router } = await dashboard(
+      ACTORS.pegawai_pusat,
+      data({ laporan: { tahun: 2026, terkirim: true }, aktivitas: [], angkaKredit: null }),
+    );
+    expect(wrapper.find('[data-section="banner-laporan"]').exists()).toBe(false);
+    expect(wrapper.get('[data-section="aktivitas-terakhir"]').text()).toContain(
+      'Belum ada aktivitas usulan.',
+    );
+    expect(wrapper.get('[data-section="angka-kredit"]').text()).toContain(
+      'Belum disinkronkan dari Harmonis.',
+    );
+    await click(wrapper, '[data-section="posisi-usulan"] .pd-link');
+    expect(router.currentRoute.value.name).toBe('pelacakan-status');
+  });
+
+  it('FR-DASH-3 shows perbaikan as a condition of the Verifikasi stage', async () => {
+    const perbaikan = (diajukanSendiri: boolean) =>
+      data({
+        usulan: {
+          ...usulan!,
+          statusKey: 'perbaikan',
+          statusLabel: 'Perbaikan',
+          catatan: 'SKP belum ditandatangani',
+          diajukanSendiri,
+          stages: usulan!.stages.map((stage, i) =>
+            i === 0 ? { ...stage, state: 'perbaikan' } : stage,
+          ),
+        },
+      });
+    const pusat = await dashboard(ACTORS.pegawai_pusat, perbaikan(true));
+    const step = pusat.wrapper.get('[data-stage="verifikasi"]');
+    expect(step.attributes('data-state')).toBe('perbaikan');
+    expect(step.text()).toContain('Perlu perbaikan');
+    expect(pusat.wrapper.get('.status-badge').text()).toBe('Sedang: Perbaikan');
+    expect(pusat.wrapper.get('[data-section="catatan"]').text()).toBe(
+      'Catatan: SKP belum ditandatangani',
+    );
+    expect(pusat.wrapper.get('[data-section="langkah-berikutnya"]').text()).toContain(
+      'lalu kirim ulang usulan.',
+    );
+    pusat.wrapper.unmount();
+
+    const daerah = await dashboard(ACTORS.pegawai_daerah, perbaikan(false));
+    expect(daerah.wrapper.get('[data-section="langkah-berikutnya"]').text()).toContain(
+      'Admin Satuan Kerja akan memperbaiki berkas',
+    );
+  });
+
+  it('FR-SATKER-6 offers "Ajukan Usulan" to Pegawai Pusat only', async () => {
     const pusat = await dashboard(ACTORS.pegawai_pusat, data({ usulan: null }));
+    expect(pusat.wrapper.get('[data-action="ajukan-usulan"]').attributes('href')).toBe(
+      '/pengajuan',
+    );
     const empty = pusat.wrapper.get('[data-section="belum-ada-usulan"]');
+    expect(empty.attributes('data-kind')).toBe('pusat');
     expect(empty.get('a').attributes('href')).toBe('/pengajuan');
-    expect(pusat.wrapper.text()).toContain('Belum ada notifikasi.');
     pusat.wrapper.unmount();
 
     for (const actor of ['pegawai_daerah', 'pegawai_tanpa_satker'] as const) {
-      const { wrapper } = await dashboard(ACTORS[actor], data({ usulan: null }));
-      const state = wrapper.get('[data-section="belum-ada-usulan"]');
-      expect(state.text()).toContain('Usulan Anda diajukan oleh Admin Satuan Kerja.');
-      expect(state.find('a').exists()).toBe(false);
-      expect(wrapper.find('[data-service="pengajuan"]').exists()).toBe(false);
-      wrapper.unmount();
+      for (const part of [{ usulan: null }, {}]) {
+        const { wrapper } = await dashboard(ACTORS[actor], data(part));
+        expect(wrapper.find('[data-action="ajukan-usulan"]').exists()).toBe(false);
+        expect(wrapper.find('a[href="/pengajuan"]').exists()).toBe(false);
+        expect(wrapper.find('[data-menu-route="pengajuan"]').exists()).toBe(false);
+        expect(wrapper.find('[data-action="lacak"]').exists()).toBe(true);
+        if (part.usulan === null) {
+          const state = wrapper.get('[data-section="belum-ada-usulan"]');
+          expect(state.attributes('data-kind')).toBe('daerah');
+          expect(state.text()).toContain('Usulan Anda diajukan oleh Admin Satuan Kerja.');
+        }
+        wrapper.unmount();
+      }
     }
   });
 

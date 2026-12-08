@@ -27,7 +27,7 @@ Role disimpan di kolom `User.role` dan semua aturan akses diperiksa di server (g
 
 | Role                            | Kunci          | Menu                                                                                                  |
 | ------------------------------- | -------------- | ----------------------------------------------------------------------------------------------------- |
-| **Pegawai**                     | `pegawai`      | Dashboard, Pengajuan Usulan, Pelacakan Status, Regulasi, Tim Kerja, Chat Box                          |
+| **Pegawai**                     | `pegawai`      | Dashboard, Pengajuan Usulan, Pelacakan Status, Pelaporan Angka Kredit, Regulasi, Tim Kerja, Chat Box  |
 | **Admin Satuan Kerja Provinsi** | `admin_satker` | Dashboard, Pengajuan Usulan, Pelacakan Status, Regulasi, Tim Kerja, Chat Box                          |
 | **Tim Pembinaan JF**            | `tim_jf`       | Dashboard, Verifikasi Berkas Usulan Pegawai, Monitoring Progress UKOM, Regulasi, Chat Box (Messenger) |
 | **Super Admin**                 | `super_admin`  | Dashboard, Sinkronisasi Data SSO, Monitoring Progress UKOM, Regulasi, Daftar User                     |
@@ -57,6 +57,7 @@ Super Admin dapat mengembalikan status ke tahap sebelumnya (rollback) dengan ala
 - **Pengajuan Usulan** (`/pengajuan`): sinkron data SIMPEG/SIASN, entri data, upload 8 berkas persyaratan (PDF, maks 5 MB), kirim / kirim ulang.
 - **Pengajuan oleh Admin Satker** (`/satker/pengajuan`, `/satker/pelacakan`): pilih pegawai dalam provinsi, buat, perbaiki, dan kirim ulang usulan, lalu pantau usulan yang diajukan sendiri.
 - **Pelacakan Status** (`/pelacakan-status`): tracker, riwayat status, hasil MS/TMS, preview dan unduh surat usulan serta sertifikat UKOM.
+- **Pelaporan Angka Kredit** (`/pelaporan-angka-kredit`): angka kredit dari Harmonis (driver `fake`, `HARMONIS_DRIVER`), sinkron ulang, kirim laporan tahunan dengan bukti PDF, dan riwayat per tahun. Untuk semua Pegawai, hanya data milik sendiri.
 - **Verifikasi Berkas** (`/verifikasi`): daftar pegawai, berkas, pemeriksaan per berkas, keputusan MS/TMS.
 - **Monitoring Progress UKOM** (`/monitoring`): progres per pegawai, upload surat usulan dan sertifikat, rollback (Super Admin).
 - **Regulasi** (`/regulasi`, kelola di `/admin/regulasi`): daftar per kategori, pencarian, preview dan unduh; upload, edit, hapus untuk Tim JF dan Super Admin.
@@ -72,7 +73,7 @@ File usulan dan regulasi disimpan di `backend/storage/private` dengan nama acak,
 
 - **Login SSO** melalui adapter `SsoProvider` ([sso-provider.ts](backend/src/sso/sso-provider.ts)). Saat ini hanya tersedia driver **`fake`**: halaman simulasi lokal tempat NIP diketik. Driver fake **ditolak saat `NODE_ENV=production`**. Driver SSO asli menunggu detail protokol dan endpoint.
 - **Login NIP/password** aktif bila `AUTH_LOCAL_ENABLED=true` (default: aktif kecuali `NODE_ENV=production`).
-- **Akun demo** dibuat oleh `npm run db:setup`. Masuklah lewat tombol **LOGIN SSO** dan ketik NIP akun demo yang ada di [backend/prisma/seed-data.ts](backend/prisma/seed-data.ts), dengan namanya di [backend/src/sso/fake-directory.ts](backend/src/sso/fake-directory.ts). Semua data fiktif.
+- **Akun demo** dibuat oleh `npm run db:setup`: 80 akun, 20 per role. Masuklah lewat tombol **LOGIN SSO** dan ketik NIP akun yang ada di [backend/prisma/seed-data.ts](backend/prisma/seed-data.ts) (`DEMO_ACCOUNTS` dengan namanya di [backend/src/sso/fake-directory.ts](backend/src/sso/fake-directory.ts), dan `DUMMY_ACCOUNTS`). Semua data fiktif.
 - Untuk login NIP/password, jalankan `npm run seed:accounts`. Perintah ini membuat password acak baru dan menuliskannya ke `docs/AKUN_UJI.md` (diabaikan oleh git). Kedua perintah seed ditolak saat `NODE_ENV=production`.
 
 ## ⚙️ Variabel Environment

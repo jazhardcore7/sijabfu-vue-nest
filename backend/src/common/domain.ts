@@ -49,6 +49,9 @@ export const BERKAS_PERSYARATAN = {
 /** File types and sizes are the PRD 13.5 default. */
 export const BERKAS_MAX_MB = 5;
 
+/** Proof of the yearly angka kredit report (Pelaporan Angka Kredit). */
+export const LAPORAN_AK_MAX_MB = 5;
+
 /** FR-PU-2 */
 export const JABATAN_FUNGSIONAL: readonly string[] = [
   'Analis Anggaran',

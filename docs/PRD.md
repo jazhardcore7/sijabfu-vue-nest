@@ -111,6 +111,7 @@ Environment variables (`backend/.env.example`, no real secrets):
 | Dashboard | own | own, no "Ajukan usulan" | own submitted | team-wide | team-wide + SSO card |
 | Pengajuan Usulan | own, one active | 403 (exception FR-SATKER-6) | for pegawai in scope | 403 | 403 |
 | Pelacakan Status | own | own, read-only | own submitted (list and detail) | 403 | 403 |
+| Pelaporan Angka Kredit | own | own | 403 | 403 | 403 |
 | Usulan files | own, unlock rules | own, unlock rules | own submitted, unlock rules | all | all |
 | Verifikasi, Monitoring | 403 | 403 | 403 | yes | yes |
 | Rollback | no | no | no | no | yes |
@@ -125,7 +126,7 @@ Guests get 401 from the API and are sent to `/login` by the router. The full rou
 
 ### 3.3 Sidebar menus (exact labels)
 
-- **Pegawai:** Dashboard, Pengajuan Usulan, Pelacakan Status, Regulasi, Tim Kerja, Chat Box. "Pengajuan Usulan" only when the user may submit.
+- **Pegawai:** Dashboard, Pengajuan Usulan, Pelacakan Status, Pelaporan Angka Kredit, Regulasi, Tim Kerja, Chat Box. "Pengajuan Usulan" only when the user may submit.
 - **Admin Satker:** Dashboard, Pengajuan Usulan, Pelacakan Status, Regulasi, Tim Kerja, Chat Box.
 - **Tim JF:** Dashboard, Verifikasi Berkas Usulan Pegawai, Monitoring Progress UKOM, Regulasi, Chat Box (Messenger).
 - **Super Admin:** Dashboard, Sinkronisasi Data SSO, Monitoring Progress UKOM, Regulasi, Daftar User. (The server also lets Super Admin use Verifikasi and Messenger.)
@@ -192,7 +193,7 @@ Sessions last 120 minutes. The session ID is regenerated on login and destroyed 
 |---|---|
 | FR-DASH-1 | One layout: sidebar, navbar with breadcrumb and date/time, notification bell, theme toggle, profile menu with level badge, logout. Sidebar is a drawer on narrow screens; Esc and outside click close menus |
 | FR-DASH-2 | Menus per section 3.3 |
-| FR-DASH-3 | **Pegawai:** tracker and percentage for the latest submitted proposal, status summary (status, MS/TMS, jenis, catatan), 5 latest notifications, hero text with its four static figures, five service cards (the "Form Usulan" card only if allowed) |
+| FR-DASH-3 | **Pegawai** (UI revamp, stage 1): greeting with name, jabatan and unit kerja; "Lacak Status" and, only if allowed, "Ajukan Usulan"; "Posisi Usulan Saya" for the latest submitted proposal (jenis, status badge, 4-stage stepper with perbaikan as a condition of Verifikasi, catatan, next step, link to Pelacakan Status) with separate empty states for Pusat and Daerah; "Angka Kredit Saya" (value, synced from Harmonis, last update); "Aktivitas Terakhir" (5 latest status changes of own proposals); a warning with "Lapor Sekarang" while this year's angka kredit report is not sent. Notifications stay in the bell |
 | FR-DASH-4 | **Staff:** link cards (internal, external, other) and quick-access link; proposal table (15 per page) with "Diajukan oleh"; bar charts per status, per `jenisUsulan`, and per month for the last 12 months (by `submittedAt`) |
 | FR-DASH-5 | **Super Admin** also: SSO sync card (last run, counts, error, "Sinkronkan" with confirmation) and users per role |
 | FR-SATKER-5, 15 | **Admin Satker:** scope line; counts per status, total and drafts; chart per status; up to 10 unfinished own proposals; 5 latest notifications; warning if `provinsiKode` is empty. Only `submittedBy` = self |
@@ -352,8 +353,9 @@ Index `statusKey`, `userId`, `submittedById`, `satkerTipe`, `provinsiKode`, `las
 Port from `LEGACY/database/seeders/` and `LEGACY/config/sijabfu_fake.php`:
 
 - 9 demo accounts: 1 `tim_jf`, 1 `super_admin`, 3 pegawai pusat (Budi, Siti, Andi), 1 Admin Satker (province 32), 2 pegawai daerah in province 32, 1 in province 33.
+- UI revamp stage 1: 71 fictional dummy accounts in `seed-data.ts` (not in the fake directory), 20 per role in total: 8 pegawai Pusat, 11 Daerah, 1 without satker; one Admin Satker in each of 20 provinces; Tim JF and Super Admin in Pusat. 18 proposals over every status with lawful status logs and notifications, angka kredit for 18 pegawai, yearly reports (2025 for 15, 2026 for 10).
 - The fake directory (10 people). Two have no satker code: Siti Rahmawati, and "Contoh Pegawai Tanpa Satker", who has no satker data at all.
-- Budi has one proposal in `verifikasi`. Siti has none.
+- Budi has one proposal in `verifikasi`. Siti has none. Andi has one in `verifikasi` after a TMS and a resubmit, and no 2026 report.
 - The regulations in `LEGACY/database/migrations/2026_11_26_000001_seed_regulasi_awal.php`, without files.
 
 Seeded passwords are random and never printed; log in through the fake SSO. Add a script `npm run seed:accounts` that sets new random passwords and writes them to a gitignored `docs/AKUN_UJI.md` (as `LEGACY/app/Console/Commands/AkunUjiCommand.php` does). Refuse both in production.

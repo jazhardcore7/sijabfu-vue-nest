@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { AngkaKreditModule } from './angka-kredit/angka-kredit.module';
 import { AuthModule } from './auth/auth.module';
 import { ChatModule } from './chat/chat.module';
 import { DashboardModule } from './dashboard/dashboard.module';
@@ -18,6 +19,7 @@ import { UsersModule } from './users/users.module';
     ChatModule,
     DashboardModule,
     UsersModule,
+    AngkaKreditModule,
   ],
 })
 export class AppModule {}

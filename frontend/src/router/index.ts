@@ -3,6 +3,7 @@ import { createRouter, type Router, type RouteRecordRaw, type RouterHistory } fr
 import { setUnauthorizedHandler } from '../api/http';
 import AppLayout from '../layouts/AppLayout.vue';
 import AlurLayananPage from '../pages/AlurLayananPage.vue';
+import AngkaKreditPage from '../pages/AngkaKreditPage.vue';
 import ChatPage from '../pages/ChatPage.vue';
 import DaftarUserPage from '../pages/DaftarUserPage.vue';
 import DashboardPage from '../pages/DashboardPage.vue';
@@ -90,6 +91,14 @@ export const routes: RouteRecordRaw[] = [
         ['pegawai'],
         undefined,
         PelacakanPage,
+      ),
+      page(
+        'pelaporan-angka-kredit',
+        'angka-kredit',
+        'Pelaporan Angka Kredit',
+        ['pegawai'],
+        undefined,
+        AngkaKreditPage,
       ),
       page(
         'satker/pengajuan',
