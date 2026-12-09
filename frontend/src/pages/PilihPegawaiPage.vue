@@ -19,8 +19,9 @@ const { data, error, load } = usePageData<PegawaiListData>(useListPath('satker/p
     <div class="page-header">
       <h1 class="page-header-title"><AppIcon name="users" /> Pilih Pegawai</h1>
       <p class="page-header-desc">
-        Pegawai Provinsi dan Kabupaten/Kota di Provinsi {{ data?.provinsi ?? '-' }}. Setiap pegawai
-        hanya dapat memiliki satu usulan aktif.
+        Pegawai Provinsi dan Kabupaten/Kota di Provinsi {{ data?.provinsi ?? '-' }}. Seorang pegawai
+        dapat memiliki beberapa usulan aktif, asalkan jabatan fungsional atau jenis usulannya
+        berbeda.
       </p>
     </div>
 
@@ -75,9 +76,14 @@ const { data, error, load } = usePageData<PegawaiListData>(useListPath('satker/p
                     }})
                   </td>
                   <td class="nowrap">
-                    <span v-if="item.hasActive" class="badge-muted">Sudah ada usulan aktif</span>
+                    <span
+                      v-if="item.activeCount > 0"
+                      class="badge-muted pp-aktif"
+                      data-section="usulan-aktif"
+                    >
+                      {{ item.activeCount }} usulan aktif
+                    </span>
                     <RouterLink
-                      v-else
                       :to="{ name: 'satker.pengajuan.create', params: { pegawaiId: item.id } }"
                       class="btn btn--primary btn--sm"
                       data-action="ajukan"
@@ -96,3 +102,9 @@ const { data, error, load } = usePageData<PegawaiListData>(useListPath('satker/p
     </div>
   </div>
 </template>
+
+<style scoped>
+.pp-aktif {
+  margin-right: var(--sp-2);
+}
+</style>

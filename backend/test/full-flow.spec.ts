@@ -51,7 +51,7 @@ describe('PRD 10 full flow through the API', () => {
     const { id } = await prisma.usulan.findFirstOrThrow({ where: { userId: pegawai.id } });
     const status = async () => (await prisma.usulan.findUniqueOrThrow({ where: { id } })).statusKey;
     const tracked = async () =>
-      ((await agent.get('/api/pelacakan').expect(200)).body as { detail: object }).detail;
+      ((await agent.get(`/api/pelacakan/${id}`).expect(200)).body as { detail: object }).detail;
     expect(await status()).toBe('verifikasi');
 
     // 2. Tim JF flags a file and decides TMS
@@ -69,8 +69,8 @@ describe('PRD 10 full flow through the API', () => {
 
     // 3. The pegawai replaces the file and resubmits
     const newSkp = { 'berkas[skp]': { name: 'skp-baru.pdf' } };
-    await expectOk(postForm(agent, '/api/pengajuan', { ...DATA, aksi: 'simpan' }, newSkp));
-    await expectOk(post(agent, '/api/pengajuan/kirim-ulang'));
+    await expectOk(postForm(agent, `/api/pengajuan/${id}`, { ...DATA, aksi: 'simpan' }, newSkp));
+    await expectOk(post(agent, `/api/pengajuan/${id}/kirim-ulang`));
     expect(await status()).toBe('verifikasi');
     expect(await prisma.usulanBerkas.findUniqueOrThrow({ where: { id: skp.id } })).toMatchObject({
       originalName: 'skp-baru.pdf',
@@ -158,8 +158,8 @@ describe('PRD 10 full flow through the API', () => {
     });
 
     // 3. The pegawai may not fix it; the Admin replaces the file and resubmits
-    expect((await postForm(agent, '/api/pengajuan', DATA)).status).toBe(403);
-    expect((await post(agent, '/api/pengajuan/kirim-ulang')).status).toBe(403);
+    expect((await postForm(agent, `/api/pengajuan/${id}`, DATA)).status).toBe(403);
+    expect((await post(agent, `/api/pengajuan/${id}/kirim-ulang`)).status).toBe(403);
     const newSkp = { 'berkas[skp]': { name: 'skp-baru.pdf' } };
     await expectOk(postForm(adminAgent, `/api/satker/usulan/${id}`, DATA, newSkp));
     await expectOk(post(adminAgent, `/api/satker/usulan/${id}/kirim-ulang`));
@@ -187,7 +187,7 @@ describe('PRD 10 full flow through the API', () => {
       const file = await as.get(`/api/files/sertifikat/${id}?mode=download`).expect(200);
       expect(String(file.body)).toBe('%PDF-1.4 sertifikat');
     }
-    const own = await agent.get('/api/pelacakan').expect(200);
+    const own = await agent.get(`/api/pelacakan/${id}`).expect(200);
     expect(own.body).toMatchObject({ detail: { progress: 100 }, canFix: false });
 
     const logs = await prisma.usulanStatusLog.findMany({

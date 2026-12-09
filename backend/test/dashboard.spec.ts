@@ -80,6 +80,7 @@ describe('Dashboard', () => {
         type: 'pegawai',
         identitas: { jabatan: 'Statistisi Ahli Pertama', unitKerja: 'BPS RI Pusat' },
         usulan: null,
+        usulanAktif: 0,
         aktivitas: [],
         angkaKredit: null,
         laporan: { tahun, terkirim: false },
@@ -125,8 +126,9 @@ describe('Dashboard', () => {
       await machine.issueSurat(first, timJf, 'usulan/uji/surat.pdf');
       await machine.complete(first, timJf, 'usulan/uji/sertifikat.pdf', 'Lulus');
 
-      const { aktivitas, usulan } = await open<PegawaiDashboard>(pegawai);
-      expect(usulan).toMatchObject({ statusKey: 'selesai', diajukanSendiri: true });
+      const { aktivitas, usulan, usulanAktif } = await open<PegawaiDashboard>(pegawai);
+      expect(usulan).toMatchObject({ id: first.id, statusKey: 'selesai', diajukanSendiri: true });
+      expect(usulanAktif).toBe(0);
       expect(aktivitas.map(({ judul, catatan }) => [judul, catatan])).toEqual([
         ['Sertifikat UKOM diunggah', null],
         ['Surat usulan diterbitkan', null],
@@ -134,6 +136,21 @@ describe('Dashboard', () => {
         ['Usulan dikirim ulang setelah perbaikan', null],
         ['Berkas perlu perbaikan (TMS)', 'SKP belum lengkap'],
       ]);
+    });
+
+    it('FR-PU-6 shows the newest sent proposal and counts the open ones', async () => {
+      const pegawai = await createUser(app, ACTORS.pegawai_pusat);
+      await createUsulan(app, pegawai, 'selesai');
+      await createUsulan(app, pegawai, 'perbaikan', { jenisUsulan: 'Konsultasi JF' });
+      const baru = await createUsulan(app, pegawai, 'verifikasi', {
+        jabatanFungsional: 'Perencana',
+      });
+      // A draft is not sent yet
+      await createUsulan(app, pegawai, null, { jabatanFungsional: 'Arsiparis' });
+
+      const data = await open<PegawaiDashboard>(pegawai);
+      expect(data.usulan).toMatchObject({ id: baru.id, statusKey: 'verifikasi' });
+      expect(data.usulanAktif).toBe(2);
     });
 
     it('FR-SATKER-6 tells a Pegawai Daerah that the Admin Satker submitted it', async () => {
@@ -319,10 +336,11 @@ describe('Dashboard', () => {
           bisaDiajukan,
         ]),
       ).toEqual([
-        ['Ani', 'verifikasi', 'Proses Verifikasi', false, false],
-        ['Budi', 'verifikasi', 'Proses Verifikasi', true, false],
-        ['Cici', 'perbaikan', 'Perbaikan', false, false],
-        ['Dedi', 'draf', 'Draf', true, false],
+        // Many proposals at once: "Ajukan Usulan" for everyone (FR-SATKER-9)
+        ['Ani', 'verifikasi', 'Proses Verifikasi', false, true],
+        ['Budi', 'verifikasi', 'Proses Verifikasi', true, true],
+        ['Cici', 'perbaikan', 'Perbaikan', false, true],
+        ['Dedi', 'draf', 'Draf', true, true],
         ['Eka', 'selesai', 'Selesai', true, true],
       ]);
     });
@@ -339,9 +357,9 @@ describe('Dashboard', () => {
       ]);
       expect(data.pegawai.total).toBe(5);
       expect(data.pegawai.items.map((p) => [p.nama, p.status.label, p.bisaDiajukan])).toEqual([
-        ['Ani', 'Proses Verifikasi', false],
-        ['Cici', 'Perbaikan', false],
-        ['Dedi', 'Draf', false],
+        ['Ani', 'Proses Verifikasi', true],
+        ['Cici', 'Perbaikan', true],
+        ['Dedi', 'Draf', true],
         ['Eka', 'Selesai', true],
         ['Fani', 'Belum mengusulkan', true],
       ]);

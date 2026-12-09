@@ -96,6 +96,12 @@ const langkahBerikutnya = computed(() => {
             <div class="pd-card-titles">
               <h2 class="pd-label">Posisi Usulan Saya</h2>
               <p class="pd-title">{{ data.usulan.jenisUsulan }}</p>
+              <p v-if="data.usulanAktif > 1" class="pd-aktif" data-section="usulan-aktif">
+                Usulan terbaru dari {{ data.usulanAktif }} usulan aktif ·
+                <RouterLink :to="{ name: 'pelacakan-status' }" data-action="lihat-semua"
+                  >Lihat semua</RouterLink
+                >
+              </p>
             </div>
             <StatusBadge :status="data.usulan.statusKey" :label="BADGE[data.usulan.statusKey]" />
           </div>
@@ -132,7 +138,10 @@ const langkahBerikutnya = computed(() => {
             <p data-section="langkah-berikutnya">
               <strong>Langkah berikutnya:</strong> {{ langkahBerikutnya }}
             </p>
-            <RouterLink :to="{ name: 'pelacakan-status' }" class="pd-link">
+            <RouterLink
+              :to="{ name: 'pelacakan-status.show', params: { id: data.usulan.id } }"
+              class="pd-link"
+            >
               Lihat Detail Usulan
             </RouterLink>
           </div>
@@ -301,6 +310,11 @@ const langkahBerikutnya = computed(() => {
   font-size: var(--fs-lg);
   font-weight: var(--fw-bold);
   color: var(--c-text);
+}
+.pd-aktif {
+  margin-top: var(--sp-1);
+  font-size: var(--fs-sm);
+  color: var(--c-text-muted);
 }
 .pd-card-heading {
   margin-bottom: var(--sp-5);

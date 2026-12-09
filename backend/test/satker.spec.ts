@@ -30,7 +30,8 @@ const DATA = {
   halSurat: 'Permohonan UKOM',
   satuanKerja: 'BPS Provinsi Uji',
 };
-const AKTIF = 'Pegawai ini sudah memiliki usulan aktif.';
+const SAMA =
+  'Pegawai ini sudah memiliki usulan aktif untuk jabatan fungsional dan jenis usulan yang sama.';
 const LUAR_CAKUPAN = 'Pegawai ini di luar cakupan satuan kerja Anda.';
 const BUKAN_PENGAJU = 'Hanya pengaju usulan yang dapat melakukan tindakan ini.';
 const ROLE_DITOLAK = 'Akses ditolak: halaman ini tidak tersedia untuk role Anda.';
@@ -101,7 +102,7 @@ describe('Admin Satuan Kerja Provinsi (PRD 5.10)', () => {
 
   describe('picker', () => {
     const picker = (query = '') =>
-      get<List<{ name: string; hasActive: boolean }> & { provinsi: string | null }>(
+      get<List<{ name: string; activeCount: number }> & { provinsi: string | null }>(
         `/api/satker/pegawai${query}`,
       );
 
@@ -116,7 +117,7 @@ describe('Admin Satuan Kerja Provinsi (PRD 5.10)', () => {
       expect((await picker('?page=99')).meta.page).toBe(2);
       expect((await picker('?q=citra')).meta.total).toBe(16);
       expect(await picker('?q=7700')).toMatchObject({
-        data: [{ name: 'Aan', nip: '77001', satkerLabel: 'Kabupaten/Kota', hasActive: false }],
+        data: [{ name: 'Aan', nip: '77001', satkerLabel: 'Kabupaten/Kota', activeCount: 0 }],
       });
       expect((await picker('?q=tidakada')).data).toEqual([]);
     });
@@ -275,31 +276,33 @@ describe('Admin Satuan Kerja Provinsi (PRD 5.10)', () => {
   });
 
   describe('parallel proposals', () => {
-    it('FR-SATKER-9 runs several, but one active per pegawai', async () => {
+    it('FR-SATKER-9 runs several, also for one pegawai, but one open per JF and jenis', async () => {
       const [b, c] = [await createUser(app, satker()), await createUser(app, satker())];
       await ownUsulan('verifikasi');
       await ownUsulan('perbaikan', {}, b);
       expect((await create(c, { aksi: 'kirim' }, berkas())).status).toBe(200);
-      expect(await prisma.usulan.count({ where: { submittedById: admin.id } })).toBe(3);
 
+      // Statistisi + Inpassing is open for this pegawai: refused, and its files are not stored
       const before = storedFiles();
-      const responses = [
-        await agent.get(`/api/satker/pegawai/${pegawai.id}`),
-        await create(pegawai, {}, berkas(['skp'])),
-      ];
-      for (const { status, body } of responses) {
-        expect([status, body]).toEqual([422, { message: AKTIF }]);
-      }
-      expect(await countOf()).toBe(1);
+      const sama = await create(pegawai, {}, berkas(['skp']));
+      expect([sama.status, sama.body]).toEqual([422, { message: SAMA }]);
       expect(storedFiles()).toEqual(before);
 
-      const list = await get<List<{ hasActive: boolean }>>('/api/satker/pegawai');
-      expect(list.data.map(({ hasActive }) => hasActive)).toEqual([true, true, true]);
+      // Another jenis is a second proposal for the same pegawai
+      await agent.get(`/api/satker/pegawai/${pegawai.id}`).expect(200);
+      const kedua = await create(pegawai, { jenisUsulan: 'Konsultasi JF' });
+      expect(kedua.status).toBe(200);
+      expect(await countOf()).toBe(2);
+      expect(await prisma.usulan.count({ where: { submittedById: admin.id } })).toBe(4);
+
+      const list = await get<List<{ id: number; activeCount: number }>>('/api/satker/pegawai');
+      const counts = Object.fromEntries(list.data.map(({ id, activeCount }) => [id, activeCount]));
+      expect(counts).toEqual({ [pegawai.id]: 2, [b.id]: 1, [c.id]: 1 });
     });
 
     it('FR-SATKER-9 counts the draft of another Admin', async () => {
       await createUsulan(app, pegawai, null, { submittedById: (await otherAdmin()).id });
-      expect((await create(pegawai)).body).toEqual({ message: AKTIF });
+      expect((await create(pegawai)).body).toEqual({ message: SAMA });
       expect(await countOf()).toBe(1);
     });
 

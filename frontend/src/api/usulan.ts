@@ -39,10 +39,28 @@ export interface UsulanFormData {
   maxMb: number;
 }
 
-/** GET pengajuan */
+/** GET pengajuan/baru (a new proposal) and GET pengajuan/:id */
 export interface PengajuanData extends UsulanFormData {
+  /** Null for a new proposal. */
+  id: number | null;
   submittedByOther: boolean;
-  previousSelesai: boolean;
+}
+
+/** GET pengajuan: own proposals; a pegawai may have many at once (FR-PU-6). */
+export interface PengajuanListData {
+  data: {
+    id: number;
+    statusKey: StatusKey | null;
+    statusLabel: string;
+    jabatanFungsional: string;
+    jenisUsulan: string;
+    nomorSurat: string;
+    updatedAt: string;
+    editable: boolean;
+    submittedByOther: boolean;
+  }[];
+  /** Only Pegawai Pusat start new proposals. */
+  canCreate: boolean;
 }
 
 export interface TrackerData {
@@ -84,11 +102,28 @@ export interface TrackerData {
   }[];
 }
 
-/** GET pelacakan */
+/** GET pelacakan: every sent proposal, newest sent first. */
+export interface PelacakanListData {
+  data: {
+    id: number;
+    statusKey: StatusKey;
+    statusLabel: string;
+    progress: number;
+    jabatanFungsional: string;
+    jenisUsulan: string;
+    nomorSurat: string;
+    submittedAt: string;
+    diajukanSendiri: boolean;
+  }[];
+  /** Own unsent drafts. */
+  draf: number;
+  canSubmit: boolean;
+}
+
+/** GET pelacakan/:id */
 export interface PelacakanData {
-  detail: TrackerData | null;
+  detail: TrackerData;
   canFix: boolean;
-  empty: 'draft' | 'can_submit' | 'cannot_submit' | null;
 }
 
 /** GET files/:type/:id (FR-PS-6) and GET regulasi/:id/file (FR-REG-1) */

@@ -69,7 +69,7 @@ const pegawaiList = (data: Partial<PegawaiListData> = {}): PegawaiListData => ({
       unitKerja: 'BPS Uji',
       satkerLabel: 'Kabupaten/Kota',
       satkerKode: '3273',
-      hasActive: false,
+      activeCount: 0,
     },
     {
       id: 10,
@@ -79,7 +79,7 @@ const pegawaiList = (data: Partial<PegawaiListData> = {}): PegawaiListData => ({
       unitKerja: null,
       satkerLabel: 'Provinsi',
       satkerKode: null,
-      hasActive: true,
+      activeCount: 2,
     },
   ],
   meta: META,
@@ -149,7 +149,7 @@ describe('Admin Satker lists', () => {
     );
   });
 
-  it('FR-SATKER-8 picker: only a pegawai without active proposal can be picked', async () => {
+  it('FR-SATKER-8, FR-SATKER-9 picker: every pegawai can be picked, with the open count', async () => {
     const { wrapper } = await open('/satker/pengajuan/pilih-pegawai', {
       'GET /api/satker/pegawai': () => ({ body: pegawaiList({ meta: { ...META, total: 16 } }) }),
     });
@@ -157,9 +157,10 @@ describe('Admin Satker lists', () => {
     const free = wrapper.get('[data-pegawai="9"]');
     expect(free.text()).toContain('BPS Uji (Kabupaten/Kota 3273)');
     expect(free.get('a').attributes('href')).toBe('/satker/pengajuan/baru/9');
+    expect(free.find('[data-section="usulan-aktif"]').exists()).toBe(false);
     const busy = wrapper.get('[data-pegawai="10"]');
-    expect(busy.text()).toContain('Sudah ada usulan aktif');
-    expect(busy.find('a').exists()).toBe(false);
+    expect(busy.get('[data-section="usulan-aktif"]').text()).toBe('2 usulan aktif');
+    expect(busy.get('a').attributes('href')).toBe('/satker/pengajuan/baru/10');
     expect(wrapper.find('#pegawai-status').exists()).toBe(false);
     expect(wrapper.get('.pagination').text()).toContain('dari 16 pegawai');
   });
@@ -242,8 +243,14 @@ describe('Admin Satker form', () => {
     expect(wrapper.findAll('.alert').map((alert) => alert.text())).toEqual(['Sinkron']);
   });
 
-  it('FR-SATKER-9 goes back to the picker when there is an active proposal', async () => {
-    const aktif = { status: 422, body: { message: 'Pegawai ini sudah memiliki usulan aktif.' } };
+  it('FR-SATKER-9 goes back to the picker when the proposal is refused', async () => {
+    const aktif = {
+      status: 422,
+      body: {
+        message:
+          'Pegawai ini sudah memiliki usulan aktif untuk jabatan fungsional dan jenis usulan yang sama.',
+      },
+    };
     const direct = await open(NEW, { 'GET /api/satker/pegawai/9': () => aktif });
     expect(direct.router.currentRoute.value.name).toBe('satker.pengajuan.pilih-pegawai');
     expect(direct.wrapper.get('.alert--error').text()).toBe(aktif.body.message);

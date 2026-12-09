@@ -97,9 +97,15 @@ const OTHER_ROUTES: [
 ][] = [
   // FR-SATKER-6, FR-SATKER-7: only Pegawai Pusat
   ['get', '/api/pengajuan', ['pegawai_pusat'], 200],
+  ['get', '/api/pengajuan/baru', ['pegawai_pusat'], 200],
+  ['get', '/api/pengajuan/99999', ['pegawai_pusat'], 404],
   ['post', '/api/pengajuan', ['pegawai_pusat'], 422],
-  ['post', '/api/pengajuan/kirim-ulang', ['pegawai_pusat'], 422],
+  // The empty body is refused before the proposal is looked up
+  ['post', '/api/pengajuan/99999', ['pegawai_pusat'], 422],
+  ['post', '/api/pengajuan/99999/kirim-ulang', ['pegawai_pusat'], 404],
   ['post', '/api/pengajuan/sinkron', ['pegawai_pusat'], 200],
+  // Pelacakan Status: every pegawai, own sent proposals only (pelacakan.spec.ts)
+  ['get', '/api/pelacakan/99999', ['pegawai'], 404],
   // Pelaporan Angka Kredit: every pegawai, own data only (angka-kredit.spec.ts)
   ['post', '/api/angka-kredit/sinkron', ['pegawai'], 200],
   ['post', '/api/angka-kredit/laporan', ['pegawai'], 422],

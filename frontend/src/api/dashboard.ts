@@ -18,9 +18,12 @@ export interface PegawaiDashboardData {
           'statusKey' | 'statusLabel' | 'hasilVerifikasi' | 'jenisUsulan' | 'catatan'
         > & {
           /** False when an Admin Satker submitted it. */
+          id: number;
           diajukanSendiri: boolean;
         })
     | null;
+  /** Sent proposals that are not selesai: a pegawai may have many (FR-PU-6). */
+  usulanAktif: number;
   /** Latest status changes of own proposals, newest first. */
   aktivitas: { id: number; judul: string; catatan: string | null; createdAt: string }[];
   angkaKredit: AngkaKreditNilai | null;

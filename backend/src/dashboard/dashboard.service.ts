@@ -38,10 +38,13 @@ export interface PegawaiDashboard {
           TrackerDetail['usulan'],
           'statusKey' | 'statusLabel' | 'hasilVerifikasi' | 'jenisUsulan' | 'catatan'
         > & {
+          id: number;
           /** False when an Admin Satker submitted it. */
           diajukanSendiri: boolean;
         })
     | null;
+  /** Sent proposals that are not selesai: a pegawai may have many (FR-PU-6). */
+  usulanAktif: number;
   /** The latest status changes of the pegawai's proposals, newest first. */
   aktivitas: { id: number; judul: string; catatan: string | null; createdAt: Date }[];
   /** Null until the first sync from Harmonis. */
@@ -92,7 +95,7 @@ export interface SatkerDashboard {
       status: { key: PegawaiWilayahStatus; label: string };
       /** No report of angka kredit this year. */
       belumLaporAk: boolean;
-      /** No active proposal: "Ajukan Usulan" (FR-PU-6). */
+      /** "Ajukan Usulan": always, since a pegawai may have many proposals (FR-SATKER-9). */
       bisaDiajukan: boolean;
     }[];
   };
@@ -196,8 +199,12 @@ export class DashboardService {
         catatan: usulan.catatan,
         progress: PROGRESS[statusKey],
         stages: stagesAt(statusKey),
+        id: usulan.id,
         diajukanSendiri: usulan.submittedById === user.id,
       },
+      usulanAktif: await this.prisma.usulan.count({
+        where: { userId: user.id, statusKey: { notIn: ['selesai'] satisfies StatusKey[] } },
+      }),
       aktivitas: logs.map((log) => ({
         id: log.id,
         judul: aktivitasJudul(log.fromStatus, log.toStatus, log.actorId !== user.id),
@@ -310,7 +317,8 @@ export class DashboardService {
             jabatan: row.jabatan,
             status: { key, label: PEGAWAI_STATUS[key] },
             belumLaporAk: row.laporanAk.length === 0,
-            bisaDiajukan: !latest || latest.statusKey === 'selesai',
+            // Many proposals at once (FR-SATKER-9)
+            bisaDiajukan: true,
           };
         }),
       },

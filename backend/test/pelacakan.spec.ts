@@ -14,10 +14,14 @@ import {
   type TestApp,
 } from './support/app';
 
-interface PelacakanView {
-  detail: TrackerDetail | null;
+interface PelacakanList {
+  data: { id: number; statusKey: string; progress: number; diajukanSendiri: boolean }[];
+  draf: number;
+  canSubmit: boolean;
+}
+interface PelacakanDetail {
+  detail: TrackerDetail;
   canFix: boolean;
-  empty: string | null;
 }
 
 describe('Pelacakan Status (PRD 5.4)', () => {
@@ -38,12 +42,15 @@ describe('Pelacakan Status (PRD 5.4)', () => {
     agent = await signedIn(app, pegawai);
   });
 
-  const view = async (as = agent) =>
-    (await as.get('/api/pelacakan').expect(200)).body as PelacakanView;
+  const list = async (as = agent) =>
+    (await as.get('/api/pelacakan').expect(200)).body as PelacakanList;
+  const show = async (id: number, as = agent) =>
+    (await as.get(`/api/pelacakan/${id}`).expect(200)).body as PelacakanDetail;
+  /** The tracker of the newest sent proposal, opened from the list. */
   const detail = async (as = agent) => {
-    const { detail } = await view(as);
-    if (!detail) throw new Error('No proposal shown');
-    return detail;
+    const [first] = (await list(as)).data;
+    if (!first) throw new Error('No proposal listed');
+    return (await show(first.id, as)).detail;
   };
 
   it.each<[StatusKey, string, number, string[]]>([
@@ -106,11 +113,45 @@ describe('Pelacakan Status (PRD 5.4)', () => {
     expect(JSON.stringify(logs)).not.toContain(timJf.name);
   });
 
-  it('FR-PS-1 shows the latest submitted proposal, not a newer draft', async () => {
-    await createUsulan(app, pegawai, 'selesai', { nomorSurat: 'LAMA' });
-    await createUsulan(app, pegawai, 'selesai', { nomorSurat: 'BARU' });
+  it('FR-PS-1 lists every sent proposal, newest sent first, without drafts', async () => {
+    const admin = await createUser(app, ACTORS.admin_satker);
+    const lama = await createUsulan(app, pegawai, 'selesai', {
+      submittedAt: new Date('2026-01-05T00:00:00Z'),
+    });
+    const baru = await createUsulan(app, pegawai, 'verifikasi', {
+      jenisUsulan: 'Konsultasi JF',
+      submittedAt: new Date('2026-06-05T00:00:00Z'),
+    });
+    const olehAdmin = await createUsulan(app, pegawai, 'disetujui', {
+      submittedById: admin.id,
+      jabatanFungsional: 'Perencana',
+      submittedAt: new Date('2026-03-05T00:00:00Z'),
+    });
     await createUsulan(app, pegawai, null, { nomorSurat: 'DRAF' });
-    expect((await detail()).usulan.nomorSurat).toBe('BARU');
+
+    const { data, draf, canSubmit } = await list();
+    expect(
+      data.map(({ id, statusKey, progress, diajukanSendiri }) => [
+        id,
+        statusKey,
+        progress,
+        diajukanSendiri,
+      ]),
+    ).toEqual([
+      [baru.id, 'verifikasi', 0, true],
+      [olehAdmin.id, 'disetujui', 25, false],
+      [lama.id, 'selesai', 100, true],
+    ]);
+    expect([draf, canSubmit]).toEqual([1, true]);
+    expect((await show(olehAdmin.id)).detail.usulan.nomorSurat).toBe(olehAdmin.nomorSurat);
+  });
+
+  it("FR-PS-1 gives 404 for a draft and for another pegawai's proposal", async () => {
+    const draft = await createUsulan(app, pegawai, null);
+    const other = await createUsulan(app, await createUser(app), 'verifikasi');
+    for (const id of [draft.id, other.id, 99999]) {
+      expect((await agent.get(`/api/pelacakan/${id}`)).status).toBe(404);
+    }
   });
 
   it('FR-PS-2, FR-PS-3 gives catatan, flagged files and the TMS or MS result', async () => {
@@ -131,7 +172,7 @@ describe('Pelacakan Status (PRD 5.4)', () => {
     expect(shown.flaggedBerkas).toEqual([
       { label: 'DUPAK / Bukti Capaian Angka Kredit Terakhir', catatan: 'DUPAK kedaluwarsa' },
     ]);
-    expect((await view()).canFix).toBe(true);
+    expect((await show(id)).canFix).toBe(true);
 
     await prisma.usulan.update({
       where: { id },
@@ -151,27 +192,30 @@ describe('Pelacakan Status (PRD 5.4)', () => {
   it('FR-SATKER-13 is read-only for a Pegawai Daerah and names the Admin Satker', async () => {
     const admin = await createUser(app, { ...ACTORS.admin_satker, name: 'Admin Jabar Uji' });
     const daerah = await createUser(app, ACTORS.pegawai_daerah);
-    await createUsulan(app, daerah, 'perbaikan', { submittedById: admin.id, catatan: 'SKP buram' });
+    const { id } = await createUsulan(app, daerah, 'perbaikan', {
+      submittedById: admin.id,
+      catatan: 'SKP buram',
+    });
 
-    const shown = await view(await signedIn(app, daerah));
+    const shown = await show(id, await signedIn(app, daerah));
     expect(shown.canFix).toBe(false);
-    expect(shown.detail?.usulan).toMatchObject({
+    expect(shown.detail.usulan).toMatchObject({
       diajukanOleh: 'Admin Jabar Uji (Admin Satuan Kerja Provinsi)',
       catatan: 'SKP buram',
     });
   });
 
   it('PRD 5.4 tells the empty states apart, and hides the draft of an Admin Satker', async () => {
-    expect(await view()).toEqual({ detail: null, canFix: false, empty: 'can_submit' });
+    expect(await list()).toEqual({ data: [], draf: 0, canSubmit: true });
     await createUsulan(app, pegawai, null);
-    expect(await view()).toEqual({ detail: null, canFix: false, empty: 'draft' });
+    expect(await list()).toEqual({ data: [], draf: 1, canSubmit: true });
 
     const admin = await createUser(app, ACTORS.admin_satker);
     const daerah = await createUser(app, ACTORS.pegawai_daerah);
     const daerahAgent = await signedIn(app, daerah);
-    expect((await view(daerahAgent)).empty).toBe('cannot_submit');
+    expect(await list(daerahAgent)).toEqual({ data: [], draf: 0, canSubmit: false });
     await createUsulan(app, daerah, null, { submittedById: admin.id });
-    expect((await view(daerahAgent)).empty).toBe('cannot_submit');
+    expect(await list(daerahAgent)).toEqual({ data: [], draf: 0, canSubmit: false });
   });
 
   it('PRD 3.2 is open to every pegawai and closed to the other roles', async () => {

@@ -14,11 +14,10 @@ export function statusText(event: UsulanEvent, usulan: Usulan, recipient: User):
   const forAdmin = recipient.role === 'admin_satker';
   const fix = usulan.statusKey === 'perbaikan';
   const self = usulan.userId === usulan.submittedById;
+  // Straight to this proposal: a pegawai may have many (FR-PU-6)
   const url = forAdmin
     ? `/satker/${fix ? 'pengajuan' : 'pelacakan'}/${usulan.id}`
-    : fix && self
-      ? '/pengajuan'
-      : '/pelacakan-status';
+    : `/${fix && self ? 'pengajuan' : 'pelacakan-status'}/${usulan.id}`;
   const whose = forAdmin ? usulan.namaLengkap : 'Anda';
 
   switch (event) {
