@@ -10,9 +10,12 @@ import ListFilterBar from '../components/ListFilterBar.vue';
 import MonitoringCard from '../components/MonitoringCard.vue';
 import PageState from '../components/PageState.vue';
 import PaginationNav from '../components/PaginationNav.vue';
+import { useAuthStore } from '../stores/auth';
 import { useFlashStore, type Flash } from '../stores/flash';
 
 const route = useRoute();
+/** Stage 3: Pimpinan reads only. */
+const bacaSaja = useAuthStore().user?.role === 'pimpinan';
 const { data, error, load } = usePageData<MonitoringData>(useListPath('monitoring'));
 
 const notice = ref<Flash | null>(useFlashStore().take());
@@ -38,7 +41,10 @@ async function done(result: { type: 'success' | 'error'; message: string; refres
     <div class="page-header">
       <h1 class="page-header-title"><AppIcon name="bar-chart" /> Monitoring Progress UKOM</h1>
       <p class="page-header-desc">
-        Pantau progres setiap pegawai, terbitkan surat usulan, dan unggah sertifikat hasil UKOM.
+        <template v-if="bacaSaja">Pantau progres setiap pegawai.</template>
+        <template v-else>
+          Pantau progres setiap pegawai, terbitkan surat usulan, dan unggah sertifikat hasil UKOM.
+        </template>
         Perubahan status mengikuti alur Verifikasi → Disetujui → Ditetapkan → Selesai.
       </p>
     </div>

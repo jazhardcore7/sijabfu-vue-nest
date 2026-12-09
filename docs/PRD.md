@@ -100,28 +100,31 @@ Environment variables (`backend/.env.example`, no real secrets):
 | `pegawai` | Pegawai | Rights depend on `satkerTipe` |
 | `admin_satker` | Admin Satuan Kerja Provinsi | **Not staff** |
 | `tim_jf` | Tim Pembinaan JF | Staff |
-| `super_admin` | Super Admin | Staff, plus users, SSO sync, rollback |
+| `super_admin` | Super Admin | Staff, plus users (Tambah User), rollback |
+| `pimpinan` | Pimpinan | **Not staff**. Read-only (UI revamp, stage 3) |
 
 "Staff" means `tim_jf` or `super_admin`. A pegawai is **Pusat** (`satkerTipe = pusat`), **Daerah** (`provinsi` or `kabkota`), or **without satker** (`null`).
 
 ### 3.2 Permission matrix
 
-| Feature | Pegawai Pusat | Pegawai Daerah / no satker | Admin Satker | Tim JF | Super Admin |
-|---|---|---|---|---|---|
-| Dashboard | own | own, no "Ajukan usulan" | own province (read-only) | team-wide | team-wide + SSO card |
-| Pengajuan Usulan | own, one active | 403 (exception FR-SATKER-6) | for pegawai in scope | 403 | 403 |
-| Pelacakan Status | own | own, read-only | own submitted (list and detail) | 403 | 403 |
-| Pelaporan Angka Kredit | own | own | own province, read-only | 403 | 403 |
-| Review laporan angka kredit, Tabulasi | 403 | 403 | 403 | yes | yes |
-| Usulan files | own, unlock rules | own, unlock rules | own submitted, unlock rules | all | all |
-| Verifikasi, Monitoring | 403 | 403 | 403 | yes | yes |
-| Rollback | no | no | no | no | yes |
-| Regulasi view, preview, download | yes | yes | yes | yes | yes |
-| Regulasi manage | 403 | 403 | 403 | yes | yes |
-| Tim Kerja, Alur Layanan | yes | yes | yes | yes | yes |
-| Chat Box (own thread) | yes | yes | yes | 403 | 403 |
-| Messenger (all threads) | 403 | 403 | 403 | yes | yes |
-| Daftar User, Sinkronisasi SSO | 403 | 403 | 403 | 403 | yes |
+| Feature | Pegawai Pusat | Pegawai Daerah / no satker | Admin Satker | Tim JF | Super Admin | Pimpinan |
+|---|---|---|---|---|---|---|
+| Dashboard | own | own, no "Ajukan usulan" | own province (read-only) | team-wide | team-wide + "Tambah Admin Provinsi" | team-wide, no links to Verifikasi |
+| Pengajuan Usulan | own, one active | 403 (exception FR-SATKER-6) | for pegawai in scope | 403 | 403 | 403 |
+| Pelacakan Status | own | own, read-only | own submitted (list and detail) | 403 | 403 | 403 |
+| Pelaporan Angka Kredit | own | own | own province, read-only | 403 | 403 | 403 |
+| Review laporan angka kredit | 403 | 403 | 403 | yes | yes | 403 |
+| Tabulasi and CSV export | 403 | 403 | 403 | yes | yes | yes |
+| Usulan files | own, unlock rules | own, unlock rules | own submitted, unlock rules | all | all | 403 |
+| Verifikasi | 403 | 403 | 403 | yes | yes | 403 |
+| Monitoring | 403 | 403 | 403 | yes | yes | list only (`GET`) |
+| Rollback | no | no | no | no | yes | no |
+| Regulasi view, preview, download | yes | yes | yes | yes | yes | yes |
+| Regulasi manage | 403 | 403 | 403 | yes | yes | 403 |
+| Tim Kerja, Alur Layanan | yes | yes | yes | yes | yes | yes (no menu item) |
+| Chat Box (own thread) | yes | yes | yes | 403 | 403 | 403 |
+| Messenger (all threads) | 403 | 403 | 403 | yes | yes | 403 |
+| Daftar User, Tambah User | 403 | 403 | 403 | 403 | yes | 403 |
 
 Guests get 401 from the API and are sent to `/login` by the router. The full route-by-actor matrix is in `LEGACY/tests/Feature/Satker/RoleRouteMatrixTest.php` and must be ported as an API test.
 
@@ -130,7 +133,8 @@ Guests get 401 from the API and are sent to `/login` by the router. The full rou
 - **Pegawai:** Dashboard, Pengajuan Usulan, Pelacakan Status, Pelaporan Angka Kredit, Regulasi, Tim Kerja, Chat Box. "Pengajuan Usulan" only when the user may submit.
 - **Admin Satker** (UI revamp, stage 2B): Dashboard, Pengajuan Usulan, Pelacakan Status, Pelaporan Angka Kredit, Regulasi, Chat Box. Tim Kerja has no menu item (the page stays). The header badge reads "Admin Provinsi".
 - **Tim JF** (UI revamp, stage 2A): Dashboard, Monitoring Progress UKOM, Pelaporan Angka Kredit, Tabulasi, Regulasi, Chat Box. Verifikasi has no menu item; it opens from the dashboard (Perlu Perhatian) and from Monitoring. The header badge reads "Admin JF".
-- **Super Admin:** Dashboard, Sinkronisasi Data SSO, Monitoring Progress UKOM, Regulasi, Daftar User. (The server also lets Super Admin use Verifikasi and Messenger.)
+- **Super Admin** (UI revamp, stage 3): Dashboard, Monitoring Progress UKOM, Tabulasi, Regulasi (Kelola Regulasi), Daftar User. Verifikasi opens from the dashboard and Monitoring. The server also lets Super Admin use Messenger and the review of the yearly reports, without menu items. The header badge reads "Super Admin".
+- **Pimpinan** (UI revamp, stage 3): Dashboard, Monitoring Progress UKOM (no actions), Tabulasi, Regulasi (reading page). The header badge reads "Pimpinan".
 
 Chat menu items show an unread badge.
 
@@ -195,9 +199,9 @@ Sessions last 120 minutes. The session ID is regenerated on login and destroyed 
 | FR-DASH-1 | One layout: sidebar, navbar with breadcrumb and date/time, notification bell, theme toggle, profile menu with level badge, logout. Sidebar is a drawer on narrow screens; Esc and outside click close menus |
 | FR-DASH-2 | Menus per section 3.3 |
 | FR-DASH-3 | **Pegawai** (UI revamp, stage 1): greeting with name, jabatan and unit kerja; "Lacak Status" and, only if allowed, "Ajukan Usulan"; "Posisi Usulan Saya" for the latest submitted proposal (jenis, status badge, 4-stage stepper with perbaikan as a condition of Verifikasi, catatan, next step, link to Pelacakan Status) with separate empty states for Pusat and Daerah; "Angka Kredit Saya" (value, synced from Harmonis, last update); "Aktivitas Terakhir" (5 latest status changes of own proposals); a warning with "Lapor Sekarang" while this year's angka kredit report is not sent. Notifications stay in the bell |
-| FR-DASH-4a | **Tim JF** (UI revamp, stage 2A): greeting; JF filter in the address that every card but Pengguna follows; share of proposals selesai and a stacked bar per status; the 5 satkers with the most proposals; Perlu Perhatian (verifikasi and perbaikan, waiting longest first, 4 rows, links to Verifikasi); proposals sent per month for the last 12 months; active accounts per role. Drafts are not counted |
-| FR-DASH-4 | **Super Admin:** link cards (internal, external, other) and quick-access link; proposal table (15 per page) with "Diajukan oleh"; bar charts per status, per `jenisUsulan`, and per month for the last 12 months (by `submittedAt`) |
-| FR-DASH-5 | **Super Admin** also: SSO sync card (last run, counts, error, "Sinkronkan" with confirmation) and users per role |
+| FR-DASH-4a | **Tim JF** (UI revamp, stage 2A): greeting; JF filter in the address that every card but Pengguna follows; share of proposals selesai and a stacked bar per status; the 5 satkers with the most proposals; Perlu Perhatian (verifikasi and perbaikan, waiting longest first, 4 rows, links to Verifikasi); proposals sent per month for the last 12 months; Pengguna: active accounts of Pegawai, Admin Provinsi, Admin JF and Pimpinan (stage 3). Drafts are not counted |
+| FR-DASH-4 | **Super Admin** (UI revamp, stage 3): the dashboard of FR-DASH-4a, from the same API answer, plus "Tambah Admin Provinsi" in Pengguna, which opens Tambah User with role Admin Satker. The old staff dashboard (link cards, proposal table, bar charts) is gone |
+| FR-DASH-5 | **Pimpinan** (stage 3): the dashboard of FR-DASH-4a without "Buka" and "Lihat semua" in Perlu Perhatian, and without "Tambah Admin Provinsi". The SSO sync card is gone with the sync |
 | FR-SATKER-5, 15 | **Admin Satker** (UI revamp, stage 2B): the whole province, by the current satker of the proposed pegawai, whoever submitted; read-only. Greeting with the province; JF filter in the address that every card follows; share selesai and flow per status; Antrean Verifikasi (proposals in verifikasi and yearly reports waiting for Tim JF, oldest first, 5 rows; only own submissions open in Pelacakan); tracking per kabupaten/kota; Pegawai di Wilayah (pegawai in scope, latest proposal status, "Belum Lapor AK", "Ajukan Usulan" when allowed). Warning if `provinsiKode` is empty. Editing stays limited to `submittedBy` = self (FR-SATKER-11, 12) |
 | FR-DASH-6 | Light/dark theme on `data-theme`, default from `prefers-color-scheme`, saved in `localStorage` key `sijabfu-theme`, applied before first paint |
 
@@ -270,14 +274,14 @@ Download name is the regulation number reduced to letters, digits and hyphens, p
 
 Read state: staff messages become read when the owner opens or polls the thread; owner messages become read for the whole team when any staff member opens it.
 
-### 5.9 Users and SSO sync (Super Admin)
+### 5.9 Users (Super Admin)
 
 | ID | Requirement |
 |---|---|
 | FR-USR-1 | List (15, by name); search name, NIP, email; filter role, satker type (including "Satker belum diisi"), province. Change role, active flag and satker fields. A Super Admin cannot demote or deactivate themselves, and the last active Super Admin cannot be demoted or deactivated |
 | FR-SATKER-3 | Admin Satker needs `provinsi` or `kabkota` and a province. Provinsi and kabkota need a province. `satkerKode` is 4 digits and starts with the province code. `pusat` clears the province |
-| FR-USR-2 | Sync upserts by NIP (name, email, jabatan, unit kerja, satker). New users are active pegawai with an unusable random password. Roles are never changed. An email owned by another NIP fails that row. Each run writes a log: started, finished, created, updated, failed, users without satker, error (max 2000). History paginated (15), run with confirmation |
-| FR-USR-3 | `fake` SSO and SIMPEG drivers read one fictional directory |
+| FR-USR-2 | **Tambah User** (stage 3, replaces the SSO sync): the only way to register a user, because SSO login never creates one. Fields: NIP (18 digits, unique), name, email (unique), role, jabatan, unit kerja, satker type, code and province. Satker fields are read with `resolveSatker` (FR-SATKER-4) and checked as in FR-SATKER-3; Admin Satker and pegawai Daerah need a satker, a Daerah satker needs its code, Pusat has code `0000`. The account is active with an unusable random password and signs in through SSO with its NIP. Super Admin only |
+| FR-USR-3 | `fake` SSO and SIMPEG drivers read one fictional directory: the demo people and every dummy account (stage 3) |
 | FR-SATKER-4 | Satker resolution: a 4-digit kode `0000` = pusat, `xx00` = provinsi, otherwise kabkota; province = first two digits; an explicit type wins; empty values never clear stored values |
 
 Reference: `LEGACY/app/Support/Satker.php`, `app/Services/SsoSyncService.php`, `SimpegSyncService.php`. Province codes: `LEGACY/config/sijabfu.php`.
@@ -332,7 +336,6 @@ SQLite: store enum-like values as strings backed by TypeScript union types.
 | `ChatThread` | id, ownerId (unique), lastMessageAt, timestamps |
 | `ChatMessage` | id, threadId (cascade), senderId, body, readAt, createdAt |
 | `Notification` | id, userId, kategori, event, judul, pesan, url, data (JSON string), readAt, createdAt |
-| `SsoSyncLog` | id, triggeredById, startedAt, finishedAt, createdCount, updatedCount, failedCount, satkerMissingCount, error |
 | `Session` | as required by the session store |
 
 Index `statusKey`, `userId`, `submittedById`, `satkerTipe`, `provinsiKode`, `lastMessageAt`.
@@ -355,8 +358,9 @@ Index `statusKey`, `userId`, `submittedById`, `satkerTipe`, `provinsiKode`, `las
 Port from `LEGACY/database/seeders/` and `LEGACY/config/sijabfu_fake.php`:
 
 - 9 demo accounts: 1 `tim_jf`, 1 `super_admin`, 3 pegawai pusat (Budi, Siti, Andi), 1 Admin Satker (province 32), 2 pegawai daerah in province 32, 1 in province 33.
-- UI revamp stage 1: 71 fictional dummy accounts in `seed-data.ts` (not in the fake directory), 20 per role in total: 8 pegawai Pusat, 11 Daerah, 1 without satker; one Admin Satker in each of 20 provinces; Tim JF and Super Admin in Pusat. 18 proposals over every status with lawful status logs and notifications, angka kredit for 18 pegawai, yearly reports (2025 for 15, 2026 for 10).
-- The fake directory (10 people). Two have no satker code: Siti Rahmawati, and "Contoh Pegawai Tanpa Satker", who has no satker data at all.
+- UI revamp stage 1: 71 fictional dummy accounts (now in `backend/src/sso/dummy-accounts.ts`), 20 per role in total: 8 pegawai Pusat, 11 Daerah, 1 without satker; one Admin Satker in each of 20 provinces; Tim JF and Super Admin in Pusat. 18 proposals over every status with lawful status logs and notifications, angka kredit for 18 pegawai, yearly reports (2025 for 15, 2026 for 10).
+- UI revamp stage 3: 20 `pimpinan` accounts in Pusat, so 100 accounts in total (20 for each of the 5 roles).
+- The fake directory: the 10 demo people and the 91 dummy accounts (101). Three have no satker code: Siti Rahmawati, "Contoh Pegawai Tanpa Satker" and the dummy pegawai without satker.
 - Budi has one proposal in `verifikasi`. Siti has none. Andi has one in `verifikasi` after a TMS and a resubmit, and no 2026 report.
 - The regulations in `LEGACY/database/migrations/2026_11_26_000001_seed_regulasi_awal.php`, without files.
 
@@ -382,7 +386,7 @@ All under `/api`, JSON unless noted. Errors: `{ message, errors? }` with 401, 40
 | Chat | `GET\|POST chat`, `GET messenger`, `GET\|POST messenger/:threadId`, `GET chat/unread-count` |
 | Notifications | `GET notifications`, `POST notifications/:id/read`, `POST notifications/read-all` |
 | Dashboard | `GET dashboard` (shape depends on role) |
-| Admin | `GET admin/users`, `PATCH admin/users/:id`, `GET\|POST admin/sso-sync` |
+| Admin | `GET\|POST admin/users`, `PATCH admin/users/:id` |
 
 Throttles: login 5/min per NIP and IP; uploads (pengajuan, satker usulan, monitoring, regulasi) 20/min per user; chat 30/min per user.
 
@@ -390,7 +394,7 @@ Throttles: login 5/min per NIP and IP; uploads (pengajuan, satker usulan, monito
 
 ## 8. Frontend
 
-Routes: `/login`, `/sso-simulasi`, `/dashboard`, `/alur-layanan`, `/pengajuan`, `/pelacakan-status`, `/satker/pengajuan`, `/satker/pengajuan/pilih-pegawai`, `/satker/pengajuan/baru/:pegawaiId`, `/satker/pengajuan/:id`, `/satker/pelacakan`, `/satker/pelacakan/:id`, `/verifikasi`, `/verifikasi/:id`, `/monitoring`, `/regulasi`, `/admin/regulasi`, `/tim-kerja`, `/tim-kerja/:id`, `/chat`, `/messenger`, `/messenger/:threadId`, `/admin/users`, `/admin/sso-sync`, plus 403 and 404 pages. Route guards mirror section 3 but are a convenience only.
+Routes: `/login`, `/sso-simulasi`, `/dashboard`, `/alur-layanan`, `/pengajuan`, `/pelacakan-status`, `/satker/pengajuan`, `/satker/pengajuan/pilih-pegawai`, `/satker/pengajuan/baru/:pegawaiId`, `/satker/pengajuan/:id`, `/satker/pelacakan`, `/satker/pelacakan/:id`, `/verifikasi`, `/verifikasi/:id`, `/monitoring`, `/regulasi`, `/admin/regulasi`, `/tim-kerja`, `/tim-kerja/:id`, `/chat`, `/messenger`, `/messenger/:threadId`, `/admin/users`, `/laporan-angka-kredit`, `/laporan-angka-kredit/:id`, `/tabulasi`, `/pelaporan-angka-kredit`, `/satker/angka-kredit`, `/satker/angka-kredit/:id`, plus 403 and 404 pages. `/admin/sso-sync` is gone (stage 3). Route guards mirror section 3 but are a convenience only.
 
 Design:
 
@@ -438,7 +442,7 @@ Each phase ends with the app running, build, lint and tests passing, one commit,
 | 6. Regulasi | List and management | FR-REG |
 | 7. Tim Kerja and chat | Profiles, chat, messenger | FR-TK, FR-CHAT, FR-SATKER-17 |
 | 8. Notifications and dashboards | Bell, all dashboards, Alur Layanan | FR-NOT-1, FR-DASH-3 to 5, FR-SATKER-5, 15, 16 |
-| 9. Users and SSO sync | Daftar User, sync | FR-USR, FR-SATKER-3, 4 |
+| 9. Users | Daftar User, Tambah User (stage 3; the SSO sync was removed) | FR-USR, FR-SATKER-3, 4 |
 | 10. Parity and hardening | Route matrix, page-by-page comparison with Laravel, README | Section 12 |
 
 ---
@@ -461,7 +465,7 @@ Use the default and list the question in the phase report. Do not invent other a
 |---|---|---|
 | 1 | Real SSO and SIMPEG/SIASN protocol, endpoints, fields | Adapters with `fake` drivers only |
 | 2 | Final list of required documents | The eight in 6.2 |
-| 3 | Super Admin scope | Everything staff can, plus users, sync and rollback |
+| 3 | Super Admin scope | Everything staff can, plus users and rollback (the sync was removed in stage 3) |
 | 4 | First real Super Admin NIP | Keep the demo placeholder |
 | 5 | File types and sizes | PDF only; 5 MB for proposal files, 10 MB for regulations |
 | 6 | After resubmit or rollback the old MS/TMS result, notes and files stay stored | Keep this Laravel behaviour |

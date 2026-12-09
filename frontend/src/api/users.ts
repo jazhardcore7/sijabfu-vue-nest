@@ -33,19 +33,15 @@ export interface UserListData {
   satkerMissing: number;
 }
 
-/** GET admin/sso-sync */
-export interface SsoSyncData {
-  data: {
-    id: number;
-    startedAt: string;
-    finishedAt: string | null;
-    createdCount: number;
-    updatedCount: number;
-    failedCount: number;
-    satkerMissingCount: number;
-    triggeredBy: string;
-    error: string | null;
-  }[];
-  meta: PageMeta;
-  driver: string;
+/** POST admin/users (stage 3). Satker fields as in Daftar User; the server reads the code. */
+export interface NewUser {
+  nip: string;
+  name: string;
+  email: string;
+  role: Role | '';
+  jabatan: string;
+  unitKerja: string;
+  satkerTipe: SatkerTipe | '';
+  satkerKode: string;
+  provinsiKode: string;
 }

@@ -6,10 +6,11 @@ export const ROLE_LABELS = {
   tim_jf: 'Tim Pembinaan JF',
   super_admin: 'Super Admin',
   admin_satker: 'Admin Satuan Kerja Provinsi',
+  pimpinan: 'Pimpinan',
 } as const;
 export type Role = keyof typeof ROLE_LABELS;
 
-/** Tim Pembinaan JF and Super Admin. Admin Satker is not staff (FR-SATKER-1). */
+/** Tim Pembinaan JF and Super Admin. Admin Satker and Pimpinan are not staff (FR-SATKER-1). */
 export function isStaff(role: string): boolean {
   return role === 'tim_jf' || role === 'super_admin';
 }

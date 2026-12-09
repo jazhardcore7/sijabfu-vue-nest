@@ -1,5 +1,4 @@
 import type { AngkaKreditNilai } from './angka-kredit';
-import type { PageMeta, UsulanListItem } from './staff';
 import type { StatusKey, TrackerData } from './usulan';
 
 export interface ChartBar {
@@ -71,24 +70,7 @@ export interface SatkerDashboardData {
   };
 }
 
-export interface SsoSyncSummary {
-  startedAt: string;
-  finishedAt: string | null;
-  createdCount: number;
-  updatedCount: number;
-  failedCount: number;
-  error: string | null;
-}
-
-export interface StaffDashboardData {
-  type: 'staf';
-  charts: Record<'status' | 'jenis' | 'bulan', ChartBar[]>;
-  usulan: { data: UsulanListItem[]; meta: PageMeta };
-  /** Null for Tim JF. */
-  superAdmin: { ssoSync: SsoSyncSummary | null; usersPerRole: ChartBar[] } | null;
-}
-
-/** Tim JF: every card but `pengguna` follows the `jf` query. */
+/** Tim JF, Super Admin and Pimpinan: every card but `pengguna` follows the `jf` query. */
 export interface TimJfDashboardData {
   type: 'tim_jf';
   /** Null for every JF. */
@@ -112,10 +94,9 @@ export interface TimJfDashboardData {
   };
   /** Proposals sent per month, the last 12 months. */
   tren: ChartBar[];
-  /** Active accounts per role. */
+  /** Active accounts: Pegawai, Admin Provinsi, Admin JF, Pimpinan. */
   pengguna: ChartBar[];
 }
 
 /** GET dashboard: the shape depends on the role. */
-export type DashboardData =
-  PegawaiDashboardData | SatkerDashboardData | StaffDashboardData | TimJfDashboardData;
+export type DashboardData = PegawaiDashboardData | SatkerDashboardData | TimJfDashboardData;

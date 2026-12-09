@@ -1,28 +1,28 @@
 import { Controller, Get, Query } from '@nestjs/common';
 import { CurrentUser } from '../common/decorators';
-import { isStaff } from '../common/domain';
+import type { Role } from '../common/domain';
 import type { User } from '../generated/prisma/client';
 import {
   DashboardService,
   type PegawaiDashboard,
   type SatkerDashboard,
-  type StaffDashboard,
   type TimJfDashboard,
 } from './dashboard.service';
+
+/** Tim JF, Super Admin and Pimpinan share one dashboard (stage 3). */
+const TIM_JF_DASHBOARD: Role[] = ['tim_jf', 'super_admin', 'pimpinan'];
 
 @Controller('dashboard')
 export class DashboardController {
   constructor(private readonly dashboard: DashboardService) {}
 
-  /** `type` tells the shape. `page` is for the proposal table of a Super Admin, `jf` for Tim JF and Admin Provinsi. */
+  /** `type` tells the shape. `jf` filters the dashboards of every role but pegawai. */
   @Get()
   show(
     @CurrentUser() user: User,
-    @Query('page') page?: unknown,
     @Query('jf') jf?: unknown,
-  ): Promise<PegawaiDashboard | SatkerDashboard | StaffDashboard | TimJfDashboard> {
-    if (user.role === 'tim_jf') return this.dashboard.timJf({ jf });
-    if (isStaff(user.role)) return this.dashboard.staff(user, page);
+  ): Promise<PegawaiDashboard | SatkerDashboard | TimJfDashboard> {
+    if (TIM_JF_DASHBOARD.includes(user.role as Role)) return this.dashboard.timJf({ jf });
     return user.role === 'admin_satker'
       ? this.dashboard.adminSatker(user, { jf })
       : this.dashboard.pegawai(user);

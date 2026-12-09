@@ -40,6 +40,7 @@ export const ACTORS = {
   admin_satker: user('admin_satker', 'Admin Satuan Kerja Provinsi'),
   tim_jf: user('tim_jf', 'Tim Pembinaan JF'),
   super_admin: user('super_admin', 'Super Admin'),
+  pimpinan: user('pimpinan', 'Pimpinan'),
 };
 
 export interface FakeResponse {

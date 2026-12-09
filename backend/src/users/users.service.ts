@@ -1,7 +1,11 @@
+import { randomBytes } from 'node:crypto';
 import { Injectable, NotFoundException, UnprocessableEntityException } from '@nestjs/common';
+import { hash } from 'argon2';
 import { PROVINSI, ROLE_LABELS, SATKER_LABELS, type Role, type SatkerTipe } from '../common/domain';
+import { fieldError } from '../common/errors';
 import { pageMeta, type PageMeta } from '../common/pagination';
-import type { Prisma, User } from '../generated/prisma/client';
+import { resolveSatker } from '../common/satker';
+import { Prisma, type User } from '../generated/prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import {
   isKey,
@@ -11,7 +15,7 @@ import {
   type FilterOption,
   type ListQuery,
 } from '../usulan/usulan-list.service';
-import type { UserDto } from './user.dto';
+import type { CreateUserDto, UserDto } from './user.dto';
 
 /** Filter value for users without satker data. */
 const SATKER_KOSONG = 'kosong';
@@ -109,7 +113,83 @@ export class UsersService {
       });
     });
   }
+
+  /**
+   * Tambah User (FR-USR-2). The account signs in through SSO with its NIP; the password is random
+   * and never shown, so it cannot be used.
+   */
+  async create(dto: CreateUserDto): Promise<User> {
+    const resolved = resolveSatker(dto);
+    const satker: Satker = {
+      satkerTipe: resolved.satkerTipe ?? null,
+      satkerKode: resolved.satkerKode ?? null,
+      provinsiKode: resolved.provinsiKode ?? null,
+    };
+    const problem = newSatkerError(dto.role, satker);
+    if (problem) throw fieldError('satkerTipe', problem);
+
+    // Hashing is slow: not in the transaction
+    const passwordHash = await hash(randomBytes(32).toString('base64url'));
+    try {
+      return await this.prisma.$transaction(async (tx) => {
+        if (await tx.user.findUnique({ where: { nip: dto.nip } })) {
+          throw fieldError('nip', NIP_TERPAKAI);
+        }
+        if (await tx.user.findUnique({ where: { email: dto.email } })) {
+          throw fieldError('email', EMAIL_TERPAKAI);
+        }
+        return tx.user.create({
+          data: {
+            nip: dto.nip,
+            name: dto.name,
+            email: dto.email,
+            role: dto.role,
+            isActive: true,
+            jabatan: dto.jabatan || null,
+            unitKerja: dto.unitKerja || null,
+            passwordHash,
+            ...satker,
+          },
+        });
+      });
+    } catch (error) {
+      // Another request took the NIP or email between the check and the insert
+      const target = uniqueTarget(error);
+      if (target === 'nip') throw fieldError('nip', NIP_TERPAKAI);
+      if (target === 'email') throw fieldError('email', EMAIL_TERPAKAI);
+      throw error;
+    }
+  }
 }
+
+/** FR-SATKER-3, plus what a new account needs: a Daerah satker has its code. */
+function newSatkerError(role: Role, satker: Satker): string | null {
+  const { satkerTipe, satkerKode } = satker;
+  const daerah = satkerTipe === 'provinsi' || satkerTipe === 'kabkota';
+  if (daerah && !satkerKode) {
+    return 'Kode satker wajib diisi untuk satuan kerja Provinsi atau Kabupaten/Kota.';
+  }
+  if (satkerTipe === 'pusat' && satkerKode && satkerKode !== '0000') {
+    return 'Kode satker Pusat adalah 0000.';
+  }
+  if (daerah && satkerKode === '0000') {
+    return 'Kode satker 0000 hanya untuk Pusat.';
+  }
+  return satkerError(role, satker);
+}
+
+function uniqueTarget(error: unknown): 'nip' | 'email' | null {
+  if (!(error instanceof Prisma.PrismaClientKnownRequestError) || error.code !== 'P2002') {
+    return null;
+  }
+  const text = JSON.stringify(error.meta ?? {});
+  if (text.includes('nip')) return 'nip';
+  if (text.includes('email')) return 'email';
+  return null;
+}
+
+const NIP_TERPAKAI = 'NIP sudah terdaftar.';
+const EMAIL_TERPAKAI = 'Email sudah dipakai user lain.';
 
 function newSatker(user: User, dto: UserDto): Satker {
   const keep = <T>(value: T | undefined, stored: T): T => (value === undefined ? stored : value);

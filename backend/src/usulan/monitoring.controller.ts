@@ -53,6 +53,8 @@ export class MonitoringController {
     private readonly storage: FileStorage,
   ) {}
 
+  /** Pimpinan reads the list only; every action below stays with Tim JF and Super Admin. */
+  @Roles('tim_jf', 'super_admin', 'pimpinan')
   @Get()
   async index(@CurrentUser() user: User, @Query() query: ListQuery): Promise<MonitoringView> {
     const list = await this.usulanList.list(query);

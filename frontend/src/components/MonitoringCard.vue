@@ -4,6 +4,7 @@ import { ApiError, apiPost } from '../api/http';
 import type { MonitoringItem } from '../api/staff';
 import { fileUrl } from '../api/usulan';
 import { formatDateTime } from '../layouts/datetime';
+import { useAuthStore } from '../stores/auth';
 import AppIcon from './AppIcon.vue';
 import ModalDialog from './ModalDialog.vue';
 import TrackerSteps from './TrackerSteps.vue';
@@ -29,6 +30,9 @@ const file = ref<File | null>(null);
 const texts = reactive({ catatan: '', hasilUkom: '' });
 const rollback = reactive({ open: false, keStatus: '', alasan: '' });
 const card = useTemplateRef('card');
+
+/** Stage 3: Pimpinan reads only; the server refuses the actions and the files. */
+const bacaSaja = useAuthStore().user?.role === 'pimpinan';
 
 const initials = computed(() => [...props.item.namaLengkap].slice(0, 2).join('').toUpperCase());
 const step = computed(() =>
@@ -105,7 +109,7 @@ function openRollback() {
       </div>
     </header>
 
-    <div class="mon-card-body">
+    <div class="mon-card-body" :class="{ 'mon-card-body--baca': bacaSaja }">
       <div class="min-w-0">
         <dl class="dossier-grid">
           <div>
@@ -136,9 +140,12 @@ function openRollback() {
           <strong>Catatan terbaru:</strong> {{ item.catatan }}
         </div>
 
-        <div v-if="item.hasSurat || item.hasSertifikat || item.hasilUkom" class="mon-doc-links">
+        <div
+          v-if="(!bacaSaja && (item.hasSurat || item.hasSertifikat)) || item.hasilUkom"
+          class="mon-doc-links"
+        >
           <a
-            v-if="item.hasSurat"
+            v-if="item.hasSurat && !bacaSaja"
             class="btn btn--secondary btn--sm"
             :href="fileUrl('surat', item.id, 'preview')"
             target="_blank"
@@ -148,7 +155,7 @@ function openRollback() {
             <AppIcon name="file-text" /> Surat Usulan
           </a>
           <a
-            v-if="item.hasSertifikat"
+            v-if="item.hasSertifikat && !bacaSaja"
             class="btn btn--secondary btn--sm"
             :href="fileUrl('sertifikat', item.id, 'preview')"
             target="_blank"
@@ -163,7 +170,7 @@ function openRollback() {
         </div>
       </div>
 
-      <div class="control-panel-box">
+      <div v-if="!bacaSaja" class="control-panel-box">
         <h3 class="control-panel-title"><AppIcon name="pencil" /> Update Status</h3>
 
         <template v-if="item.statusKey === 'verifikasi' || item.statusKey === 'perbaikan'">
