@@ -2,7 +2,7 @@
 
 Portal Layanan Terpadu Pembinaan Jabatan Fungsional (Statistisi, Pranata Komputer, dan Fungsional lainnya) di lingkungan **Badan Pusat Statistik Republik Indonesia (BPS RI)**.
 
-Proyek ini adalah pembangunan ulang SIJABFU dengan **Vue 3** dan **NestJS** (TypeScript), dengan fitur, label, dan tampilan yang sama seperti versi Laravel. Spesifikasinya ada di [docs/PRD.md](docs/PRD.md). Ini adalah **prototipe untuk demo**: berjalan lokal, belum di-deploy, dan tidak memuat data produksi.
+Proyek ini adalah pembangunan ulang SIJABFU dengan **Vue 3** dan **NestJS** (TypeScript), dengan fitur, label, dan tampilan yang sama seperti versi Laravel. Ini adalah **prototipe untuk demo**: berjalan lokal, belum di-deploy, dan tidak memuat data produksi.
 
 **Status:** semua fase PRD (0 sampai 10) sudah dibangun.
 
@@ -173,14 +173,13 @@ sijabfu-vue-nest/
 │   │   ├── common/              # Domain, validasi, error, paginasi
 │   │   └── prisma/              # Prisma client dan adapter SQLite
 │   └── test/                    # Test API (Jest + Supertest), termasuk matriks role
-├── frontend/                    # Aplikasi Vue 3
-│   └── src/
-│       ├── api/                 # Klien HTTP per modul, polling
-│       ├── layouts/             # Layout bersama dan menu per role
-│       ├── pages/               # Halaman per modul
-│       ├── router/              # Route dan meta role
-│       └── stores/              # Pinia: auth, chat, notifikasi, flash
-└── docs/                        # PRD dan laporan test
+└── frontend/                    # Aplikasi Vue 3
+    └── src/
+        ├── api/                 # Klien HTTP per modul, polling
+        ├── layouts/             # Layout bersama dan menu per role
+        ├── pages/               # Halaman per modul
+        ├── router/              # Route dan meta role
+        └── stores/              # Pinia: auth, chat, notifikasi, flash
 ```
 
 ---
