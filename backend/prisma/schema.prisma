@@ -39,7 +39,6 @@ model User {
   chatThread      ChatThread?
   chatMessages    ChatMessage[]
   notifications   Notification[]
-  ssoSyncLogs     SsoSyncLog[]
   angkaKredit     AngkaKredit?
   laporanAk       LaporanAngkaKredit[]
   laporanReviewed LaporanAngkaKredit[] @relation("laporanReviewer")
@@ -169,20 +168,6 @@ model Notification {
   user User @relation(fields: [userId], references: [id])
 
   @@index([userId])
-}
-
-model SsoSyncLog {
-  id                 Int       @id @default(autoincrement())
-  triggeredById      Int
-  startedAt          DateTime
-  finishedAt         DateTime?
-  createdCount       Int       @default(0)
-  updatedCount       Int       @default(0)
-  failedCount        Int       @default(0)
-  satkerMissingCount Int       @default(0)
-  error              String?
-
-  triggeredBy User @relation(fields: [triggeredById], references: [id])
 }
 
 // The latest angka kredit from Harmonis, one per pegawai

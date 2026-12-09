@@ -516,6 +516,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
 
 .level-badge[data-level="tim_jf"] { background: var(--s-ditetapkan-bg); color: var(--s-ditetapkan); }
 .level-badge[data-level="super_admin"] { background: var(--c-warning-bg); color: var(--c-warning); }
+.level-badge[data-level="pimpinan"] { background: var(--s-selesai-bg); color: var(--s-selesai); }
 
 .profile-panel-name { font-weight: var(--fw-bold); margin-bottom: 2px; }
 .profile-panel-meta { color: var(--c-text-muted); font-size: var(--fs-xs); margin-bottom: var(--sp-3); }
@@ -1257,6 +1258,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .mon-name { font-size: var(--fs-md); font-weight: var(--fw-semibold); color: var(--c-text); overflow-wrap: anywhere; }
 .mon-card-badges { display: flex; align-items: center; gap: var(--sp-2); flex-wrap: wrap; }
 .mon-card-body { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: var(--sp-5); padding: var(--sp-5); }
+.mon-card-body--baca { grid-template-columns: minmax(0, 1fr); }
 .dossier-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--sp-3) var(--sp-4); margin: 0 0 var(--sp-4); }
 .dossier-grid dt { font-size: var(--fs-xs); color: var(--c-text-muted); }
 .dossier-grid dd { font-size: var(--fs-sm); font-weight: var(--fw-semibold); color: var(--c-text); overflow-wrap: anywhere; }

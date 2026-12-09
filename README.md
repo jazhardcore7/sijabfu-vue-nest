@@ -30,13 +30,15 @@ Role disimpan di kolom `User.role` dan semua aturan akses diperiksa di server (g
 | **Pegawai**                     | `pegawai`      | Dashboard, Pengajuan Usulan, Pelacakan Status, Pelaporan Angka Kredit, Regulasi, Tim Kerja, Chat Box |
 | **Admin Satuan Kerja Provinsi** | `admin_satker` | Dashboard, Pengajuan Usulan, Pelacakan Status, Pelaporan Angka Kredit, Regulasi, Chat Box            |
 | **Tim Pembinaan JF**            | `tim_jf`       | Dashboard, Monitoring Progress UKOM, Pelaporan Angka Kredit, Tabulasi, Regulasi, Chat Box            |
-| **Super Admin**                 | `super_admin`  | Dashboard, Sinkronisasi Data SSO, Monitoring Progress UKOM, Regulasi, Daftar User                    |
+| **Super Admin**                 | `super_admin`  | Dashboard, Monitoring Progress UKOM, Tabulasi, Regulasi, Daftar User                                 |
+| **Pimpinan**                    | `pimpinan`     | Dashboard, Monitoring Progress UKOM, Tabulasi, Regulasi (hanya baca)                                 |
 
 - Menu **Pengajuan Usulan** untuk Pegawai hanya muncul bila pegawai boleh mengajukan (Pegawai Pusat).
 - **Admin Satker** bukan staf. Ia mengajukan usulan atas nama pegawai Daerah di provinsinya sendiri.
 - Tim JF membuka **Verifikasi** dari dashboard (kartu Perlu Perhatian) dan dari Monitoring, tanpa item menu. Di header, badge Tim JF bertuliskan "Admin JF".
 - Admin Satker (di header: "Admin Provinsi") melihat dashboard seluruh provinsinya dan laporan angka kredit pegawai provinsinya (hanya baca). Edit dan kirim ulang usulan tetap hanya untuk usulan yang ia ajukan sendiri.
-- Server juga mengizinkan Super Admin membuka Verifikasi, Messenger, review Pelaporan Angka Kredit, dan Tabulasi.
+- Super Admin memakai dashboard yang sama dengan Tim JF, ditambah tombol "Tambah Admin Provinsi". Verifikasi dibuka dari dashboard dan Monitoring. Server juga mengizinkan Super Admin membuka Messenger dan review Pelaporan Angka Kredit, tanpa item menu.
+- **Pimpinan** bukan staf dan hanya membaca: dashboard tanpa link ke Verifikasi, Monitoring tanpa aksi, Tabulasi dengan Ekspor CSV, dan halaman Regulasi.
 
 Semua halaman memakai satu layout dengan navbar, notifikasi, profil dengan tingkatan user, logout, dan tema dark/light. Menu chat menampilkan jumlah pesan belum dibaca.
 
@@ -66,7 +68,7 @@ Super Admin dapat mengembalikan status ke tahap sebelumnya (rollback) dengan ala
 - **Monitoring Progress UKOM** (`/monitoring`): progres per pegawai, upload surat usulan dan sertifikat, rollback (Super Admin).
 - **Regulasi** (`/regulasi`, kelola di `/admin/regulasi`): daftar per kategori, pencarian, preview dan unduh; upload, edit, hapus untuk Tim JF dan Super Admin.
 - **Tim Kerja** (`/tim-kerja`) dan **Chat Box / Messenger** (`/chat`, `/messenger`): profil Tim Pembinaan JF dan chat dua arah (polling 5 detik).
-- **Daftar User** (`/admin/users`) dan **Sinkronisasi Data SSO** (`/admin/sso-sync`): khusus Super Admin.
+- **Daftar User** (`/admin/users`) dengan **Tambah User**: khusus Super Admin. Login SSO tidak pernah membuat akun, jadi Tambah User adalah satu-satunya cara mendaftarkan user baru. Akun baru masuk lewat SSO dengan NIP-nya.
 - **Dashboard** (`/dashboard`): grafik per role dan notifikasi.
 
 File usulan dan regulasi disimpan di `backend/storage/private` dengan nama acak, dan hanya dilayani lewat route yang diotorisasi: `GET /api/files/:type/:id` (berkas usulan, setelah memeriksa siapa yang meminta) dan `GET /api/regulasi/:id/file` (regulasi, untuk setiap user yang sudah login).
@@ -77,7 +79,7 @@ File usulan dan regulasi disimpan di `backend/storage/private` dengan nama acak,
 
 - **Login SSO** melalui adapter `SsoProvider` ([sso-provider.ts](backend/src/sso/sso-provider.ts)). Saat ini hanya tersedia driver **`fake`**: halaman simulasi lokal tempat NIP diketik. Driver fake **ditolak saat `NODE_ENV=production`**. Driver SSO asli menunggu detail protokol dan endpoint.
 - **Login NIP/password** aktif bila `AUTH_LOCAL_ENABLED=true` (default: aktif kecuali `NODE_ENV=production`).
-- **Akun demo** dibuat oleh `npm run db:setup`: 80 akun, 20 per role. Masuklah lewat tombol **LOGIN SSO** dan ketik NIP akun yang ada di [backend/prisma/seed-data.ts](backend/prisma/seed-data.ts) (`DEMO_ACCOUNTS` dengan namanya di [backend/src/sso/fake-directory.ts](backend/src/sso/fake-directory.ts), dan `DUMMY_ACCOUNTS`). Semua data fiktif.
+- **Akun demo** dibuat oleh `npm run db:setup`: 100 akun, 20 per role. Masuklah lewat tombol **LOGIN SSO** dan ketik NIP akun yang ada di [backend/prisma/seed-data.ts](backend/prisma/seed-data.ts) (`DEMO_ACCOUNTS` dengan namanya di [backend/src/sso/fake-directory.ts](backend/src/sso/fake-directory.ts)) dan [backend/src/sso/dummy-accounts.ts](backend/src/sso/dummy-accounts.ts) (`DUMMY_ACCOUNTS`). Semua akun ada di direktori fake SSO dan SIMPEG. Semua data fiktif.
 - Untuk login NIP/password, jalankan `npm run seed:accounts`. Perintah ini membuat password acak baru dan menuliskannya ke `docs/AKUN_UJI.md` (diabaikan oleh git). Kedua perintah seed ditolak saat `NODE_ENV=production`.
 
 ## ⚙️ Variabel Environment
@@ -165,7 +167,7 @@ sijabfu-vue-nest/
 │   │   ├── chat/                # Chat Box dan Messenger
 │   │   ├── notifications/       # Notifikasi in-app
 │   │   ├── dashboard/           # Data dashboard per role
-│   │   ├── users/               # Daftar User dan Sinkronisasi Data SSO
+│   │   ├── users/               # Daftar User dan Tambah User
 │   │   ├── sso/ dan simpeg/     # Adapter dan driver fake
 │   │   ├── tim-kerja/           # Profil Tim Pembinaan JF
 │   │   ├── common/              # Domain, validasi, error, paginasi
@@ -208,18 +210,18 @@ Sengaja tidak di-upgrade. Periksa dulu sebelum menaikkan versi:
 
 Asumsi berikut dipakai sebagai default dan **masih menunggu konfirmasi pemilik** (PRD bagian 13):
 
-| #   | Pertanyaan terbuka                                                            | Default yang dipakai                                        |
-| --- | ----------------------------------------------------------------------------- | ----------------------------------------------------------- |
-| 1   | Protokol, endpoint, dan field SSO serta SIMPEG/SIASN                          | Hanya adapter dan driver `fake`; driver asli belum dibuat   |
-| 2   | Daftar final dokumen persyaratan                                              | 8 dokumen di PRD bagian 6.2                                 |
-| 3   | Cakupan Super Admin                                                           | Semua akses staf, ditambah user, sinkronisasi, dan rollback |
-| 4   | NIP Super Admin pertama yang asli                                             | Tetap memakai placeholder demo                              |
-| 5   | Jenis dan ukuran file                                                         | PDF saja; 5 MB untuk berkas usulan, 10 MB untuk regulasi    |
-| 6   | Hasil MS/TMS, catatan, dan file lama setelah kirim ulang atau rollback        | Tetap disimpan, seperti versi Laravel                       |
-| 7   | Bolehkah pegawai membuka berkas draf Admin Satker yang belum dikirim?         | Tidak                                                       |
-| 8   | Rollback dari `selesai` saat pegawai sudah punya usulan aktif yang lebih baru | Ditolak dengan 422 (versi Laravel tidak memeriksa)          |
-| 9   | Konten placeholder (tautan admin dummy, angka hero, kartu kontak)             | Dipertahankan apa adanya                                    |
-| 10  | Apakah stack ini diterima oleh pihak yang nanti menjadi host?                 | Bukan penghalang untuk prototipe                            |
+| #   | Pertanyaan terbuka                                                            | Default yang dipakai                                      |
+| --- | ----------------------------------------------------------------------------- | --------------------------------------------------------- |
+| 1   | Protokol, endpoint, dan field SSO serta SIMPEG/SIASN                          | Hanya adapter dan driver `fake`; driver asli belum dibuat |
+| 2   | Daftar final dokumen persyaratan                                              | 8 dokumen di PRD bagian 6.2                               |
+| 3   | Cakupan Super Admin                                                           | Semua akses staf, ditambah user dan rollback              |
+| 4   | NIP Super Admin pertama yang asli                                             | Tetap memakai placeholder demo                            |
+| 5   | Jenis dan ukuran file                                                         | PDF saja; 5 MB untuk berkas usulan, 10 MB untuk regulasi  |
+| 6   | Hasil MS/TMS, catatan, dan file lama setelah kirim ulang atau rollback        | Tetap disimpan, seperti versi Laravel                     |
+| 7   | Bolehkah pegawai membuka berkas draf Admin Satker yang belum dikirim?         | Tidak                                                     |
+| 8   | Rollback dari `selesai` saat pegawai sudah punya usulan aktif yang lebih baru | Ditolak dengan 422 (versi Laravel tidak memeriksa)        |
+| 9   | Konten placeholder (tautan admin dummy, angka hero, kartu kontak)             | Dipertahankan apa adanya                                  |
+| 10  | Apakah stack ini diterima oleh pihak yang nanti menjadi host?                 | Bukan penghalang untuk prototipe                          |
 
 Perbedaan dengan versi Laravel:
 

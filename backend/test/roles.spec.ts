@@ -55,8 +55,10 @@ class RoleRoutesController {
   }
 }
 
-const ALL: Role[] = ['pegawai', 'admin_satker', 'tim_jf', 'super_admin'];
+const ALL: Role[] = ['pegawai', 'admin_satker', 'tim_jf', 'super_admin', 'pimpinan'];
 const STAFF: Role[] = ['tim_jf', 'super_admin'];
+/** Stage 3: Pimpinan reads Monitoring and Tabulasi, nothing more. */
+const BACA: Role[] = [...STAFF, 'pimpinan'];
 const MATRIX: [string, Role[]][] = [
   ['/api/auth/me', ALL],
   ['/api/pelacakan', ['pegawai']],
@@ -66,10 +68,10 @@ const MATRIX: [string, Role[]][] = [
   ['/api/satker/pelacakan', ['admin_satker']],
   ['/api/satker/angka-kredit', ['admin_satker']],
   ['/api/verifikasi', ['tim_jf', 'super_admin']],
-  ['/api/monitoring', ['tim_jf', 'super_admin']],
+  ['/api/monitoring', BACA],
   ['/api/laporan-angka-kredit', STAFF],
-  ['/api/tabulasi', STAFF],
-  ['/api/tabulasi/ekspor', STAFF],
+  ['/api/tabulasi', BACA],
+  ['/api/tabulasi/ekspor', BACA],
   ['/api/regulasi', ALL],
   ['/api/admin/regulasi', STAFF],
   ['/api/tim-kerja', ALL],
@@ -79,7 +81,6 @@ const MATRIX: [string, Role[]][] = [
   ['/api/notifications', ALL],
   ['/api/dashboard', ALL],
   ['/api/admin/users', ['super_admin']],
-  ['/api/admin/sso-sync', ['super_admin']],
   ['/api/test/any', ALL],
   ['/api/test/pegawai', ['pegawai']],
   ['/api/test/admin-satker', ['admin_satker']],
@@ -137,8 +138,8 @@ const OTHER_ROUTES: [
   ['post', '/api/messenger/99999', STAFF, 422],
   ['post', '/api/notifications/99999/read', ALL, 404],
   ['post', '/api/notifications/read-all', ALL, 200],
+  ['post', '/api/admin/users', ['super_admin'], 422],
   ['patch', '/api/admin/users/99999', ['super_admin'], 422],
-  ['post', '/api/admin/sso-sync', ['super_admin'], 200],
 ];
 
 describe('FR-RBAC-1 role guards', () => {
@@ -218,6 +219,24 @@ describe('FR-RBAC-1 role guards', () => {
     await agent.get('/api/test/staf').expect(403);
   });
 
+  it('Pimpinan has its label, is not staff and may not change Monitoring', async () => {
+    const agent = await signedIn(app, await createUser(app, ACTORS.pimpinan));
+    const response = await agent.get('/api/auth/me').expect(200);
+    expect(response.body).toMatchObject({ user: { role: 'pimpinan', roleLabel: 'Pimpinan' } });
+    await agent.get('/api/test/staf').expect(403);
+    const token = await csrf(agent);
+    for (const action of ['tetapkan', 'selesaikan', 'rollback']) {
+      await agent.post(`/api/monitoring/99999/${action}`).set('X-CSRF-Token', token).expect(403);
+    }
+  });
+
+  it('stage 3: Sinkronisasi Data SSO is gone', async () => {
+    const agent = await signedIn(app, await createUser(app, ACTORS.super_admin));
+    const token = await csrf(agent);
+    await agent.get('/api/admin/sso-sync').expect(404);
+    await agent.post('/api/admin/sso-sync').set('X-CSRF-Token', token).expect(404);
+  });
+
   describe('canSubmitUsulan (menu Pengajuan Usulan)', () => {
     const canSubmit = async (
       actor: Actor,
@@ -240,6 +259,7 @@ describe('FR-RBAC-1 role guards', () => {
       ['admin_satker', false],
       ['tim_jf', false],
       ['super_admin', false],
+      ['pimpinan', false],
     ])('FR-SATKER-7 %s: %s', async (actor, expected) => {
       expect(await canSubmit(actor)).toBe(expected);
     });

@@ -348,9 +348,10 @@ describe('Tim Kerja', () => {
       expect(wrapper.get('.tp-grid').text()).toContain('0812');
       expect(document.title).toBe('Portal JF BPS RI - Profile Tim Pembinaan');
       const chat = wrapper.find('[data-action="chat-tim"]');
-      const staff = user.role === 'tim_jf' || user.role === 'super_admin';
-      expect([actor, chat.exists()]).toEqual([actor, !staff]);
-      if (!staff) expect(chat.attributes('href')).toBe('/chat');
+      // Pegawai and Admin Satker own a thread; staff and Pimpinan (stage 3) do not
+      const mayChat = user.role === 'pegawai' || user.role === 'admin_satker';
+      expect([actor, chat.exists()]).toEqual([actor, mayChat]);
+      if (mayChat) expect(chat.attributes('href')).toBe('/chat');
       wrapper.unmount();
     }
   });

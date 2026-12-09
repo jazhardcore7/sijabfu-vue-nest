@@ -24,7 +24,6 @@ import SatkerPengajuanPage from '../pages/SatkerPengajuanPage.vue';
 import SatkerUsulanBaruPage from '../pages/SatkerUsulanBaruPage.vue';
 import SatkerUsulanPage from '../pages/SatkerUsulanPage.vue';
 import SsoSimulasiPage from '../pages/SsoSimulasiPage.vue';
-import SsoSyncPage from '../pages/SsoSyncPage.vue';
 import TabulasiPage from '../pages/TabulasiPage.vue';
 import TimKerjaPage from '../pages/TimKerjaPage.vue';
 import TimKerjaProfilePage from '../pages/TimKerjaProfilePage.vue';
@@ -45,6 +44,8 @@ declare module 'vue-router' {
 }
 
 const STAFF: Role[] = ['tim_jf', 'super_admin'];
+/** Stage 3: Pimpinan reads these pages too. */
+const BACA: Role[] = [...STAFF, 'pimpinan'];
 const ADMIN_SATKER: Role[] = ['admin_satker'];
 const VERIFIKASI = 'Verifikasi Berkas Usulan Pegawai';
 const portal = (title: string) => `Portal JF BPS RI - ${title}`;
@@ -157,7 +158,7 @@ export const routes: RouteRecordRaw[] = [
         'monitoring',
         'monitoring.index',
         'Monitoring Progress UKOM',
-        STAFF,
+        BACA,
         undefined,
         MonitoringPage,
       ),
@@ -177,7 +178,7 @@ export const routes: RouteRecordRaw[] = [
         'Detail Laporan Angka Kredit',
         LaporanAngkaKreditDetailPage,
       ),
-      page('tabulasi', 'tabulasi', 'Tabulasi', STAFF, undefined, TabulasiPage),
+      page('tabulasi', 'tabulasi', 'Tabulasi', BACA, undefined, TabulasiPage),
       // The same pages, read-only, for the pegawai in the province of an Admin Provinsi
       {
         path: 'satker/angka-kredit',
@@ -230,14 +231,6 @@ export const routes: RouteRecordRaw[] = [
         MessengerPage,
       ),
       page('admin/users', 'admin.users', 'Daftar User', ['super_admin'], undefined, DaftarUserPage),
-      page(
-        'admin/sso-sync',
-        'admin.sso-sync',
-        'Sinkronisasi Data SSO',
-        ['super_admin'],
-        undefined,
-        SsoSyncPage,
-      ),
       {
         path: '403',
         name: 'forbidden',

@@ -52,7 +52,7 @@ export class AuthController {
     await startUserSession(request, user.id);
 
     const portal =
-      user.role === 'tim_jf' || user.role === 'super_admin'
+      user.role === 'tim_jf' || user.role === 'super_admin' || user.role === 'pimpinan'
         ? 'Dashboard Admin Pembinaan JF'
         : 'Portal Pembinaan JF BPS RI';
     return {

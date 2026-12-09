@@ -2,7 +2,7 @@ import { defineStore } from 'pinia';
 import { ref } from 'vue';
 import { ApiError, apiGet, apiPost, forgetCsrfToken } from '../api/http';
 
-export type Role = 'pegawai' | 'admin_satker' | 'tim_jf' | 'super_admin';
+export type Role = 'pegawai' | 'admin_satker' | 'tim_jf' | 'super_admin' | 'pimpinan';
 
 export interface AuthUser {
   id: number;

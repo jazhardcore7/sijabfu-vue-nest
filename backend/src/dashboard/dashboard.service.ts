@@ -1,16 +1,14 @@
 import { Injectable } from '@nestjs/common';
 import {
   JABATAN_FUNGSIONAL,
-  JENIS_USULAN,
   PROVINSI,
-  ROLE_LABELS,
   STATUS_LABELS,
   statusLabel,
   type Role,
   type StatusKey,
 } from '../common/domain';
 import { tahunBerjalan } from '../angka-kredit/angka-kredit.service';
-import type { AngkaKredit, Prisma, SsoSyncLog, User } from '../generated/prisma/client';
+import type { AngkaKredit, Prisma, User } from '../generated/prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import {
   jfFilter,
@@ -19,7 +17,7 @@ import {
   submittedWhere,
   TabulasiService,
 } from '../tabulasi/tabulasi.service';
-import { UsulanListService, type ListQuery, type UsulanList } from '../usulan/usulan-list.service';
+import type { ListQuery } from '../usulan/usulan-list.service';
 import { UsulanPolicy } from '../usulan/usulan.policy';
 import { PROGRESS, stagesAt, type TrackerDetail } from '../usulan/usulan-tracker.service';
 
@@ -100,22 +98,10 @@ export interface SatkerDashboard {
   };
 }
 
-export interface StaffDashboard {
-  type: 'staf';
-  charts: { status: ChartBar[]; jenis: ChartBar[]; bulan: ChartBar[] };
-  usulan: Pick<UsulanList, 'data' | 'meta'>;
-  /** Super Admin only (FR-DASH-5). */
-  superAdmin: {
-    /** The last run, or null when there was none. */
-    ssoSync: Pick<
-      SsoSyncLog,
-      'startedAt' | 'finishedAt' | 'createdCount' | 'updatedCount' | 'failedCount' | 'error'
-    > | null;
-    usersPerRole: ChartBar[];
-  } | null;
-}
-
-/** The Tim JF dashboard. Every card but `pengguna` follows the JF filter. */
+/**
+ * The dashboard of Tim JF, Super Admin and Pimpinan (stage 3: the same data). Every card but
+ * `pengguna` follows the JF filter.
+ */
 export interface TimJfDashboard {
   type: 'tim_jf';
   /** Null for every JF. */
@@ -140,16 +126,16 @@ export interface TimJfDashboard {
   };
   /** Proposals sent per month, the last 12 months in Asia/Jakarta. */
   tren: ChartBar[];
-  /** Active accounts per role. */
+  /** Active accounts per role, as in the mockup: no Super Admin row. */
   pengguna: ChartBar[];
 }
 
-/** Role names of the Tim JF dashboard; ROLE_LABELS stays for other places. */
-const PENGGUNA_LABELS: Record<Role, string> = {
+/** Rows of the Pengguna card; ROLE_LABELS stays for other places. */
+const PENGGUNA_LABELS: Partial<Record<Role, string>> = {
   pegawai: 'Pegawai',
   admin_satker: 'Admin Provinsi',
   tim_jf: 'Admin JF',
-  super_admin: 'Super Admin',
+  pimpinan: 'Pimpinan',
 };
 
 const TRACKING = 5;
@@ -175,7 +161,6 @@ const WIB_OFFSET_MS = 7 * 3_600_000;
 export class DashboardService {
   constructor(
     private readonly prisma: PrismaService,
-    private readonly usulanList: UsulanListService,
     private readonly tabulasi: TabulasiService,
     private readonly policy: UsulanPolicy,
   ) {}
@@ -332,38 +317,7 @@ export class DashboardService {
     };
   }
 
-  /** FR-DASH-4, and FR-DASH-5 for a Super Admin. */
-  async staff(user: User, page: unknown): Promise<StaffDashboard> {
-    const { data, meta } = await this.usulanList.list({ page });
-    return {
-      type: 'staf',
-      charts: {
-        status: await this.perStatus({}),
-        jenis: await this.perJenis(),
-        bulan: await this.perBulan(),
-      },
-      usulan: { data, meta },
-      superAdmin:
-        user.role === 'super_admin'
-          ? {
-              ssoSync: await this.prisma.ssoSyncLog.findFirst({
-                orderBy: { id: 'desc' },
-                select: {
-                  startedAt: true,
-                  finishedAt: true,
-                  createdCount: true,
-                  updatedCount: true,
-                  failedCount: true,
-                  error: true,
-                },
-              }),
-              usersPerRole: await this.usersPerRole(),
-            }
-          : null,
-    };
-  }
-
-  /** Tim Pembinaan JF. `jf`: one of JABATAN_FUNGSIONAL, otherwise every JF. */
+  /** Tim Pembinaan JF, Super Admin and Pimpinan. `jf`: one of JABATAN_FUNGSIONAL, otherwise every JF. */
   async timJf(query: ListQuery, now = new Date()): Promise<TimJfDashboard> {
     const jf = jfFilter(query);
     const where = submittedWhere(jf);
@@ -425,7 +379,7 @@ export class DashboardService {
       tren: await this.perBulan(where, now),
       pengguna: (Object.keys(PENGGUNA_LABELS) as Role[]).map((role) => ({
         key: role,
-        label: PENGGUNA_LABELS[role],
+        label: PENGGUNA_LABELS[role]!,
         value: perRole.get(role) ?? 0,
       })),
     };
@@ -438,16 +392,6 @@ export class DashboardService {
       _count: true,
     });
     return bars(STATUS_LABELS, new Map(groups.map((g) => [g.statusKey, g._count])));
-  }
-
-  private async perJenis(): Promise<ChartBar[]> {
-    const groups = await this.prisma.usulan.groupBy({
-      by: ['jenisUsulan'],
-      where: { statusKey: { not: null } },
-      _count: true,
-    });
-    const counts = new Map(groups.map((g) => [g.jenisUsulan, g._count]));
-    return JENIS_USULAN.map((label) => ({ label, value: counts.get(label) ?? 0 }));
   }
 
   /** The last 12 months in Asia/Jakarta, this one included, by `submittedAt`. */
@@ -477,14 +421,6 @@ export class DashboardService {
       label: `${MONTHS[month.getUTCMonth()]} ${month.getUTCFullYear()}`,
       value: counts.get(month.toISOString().slice(0, 7)) ?? 0,
     }));
-  }
-
-  private async usersPerRole(): Promise<ChartBar[]> {
-    const groups = await this.prisma.user.groupBy({ by: ['role'], _count: true });
-    return bars(
-      ROLE_LABELS satisfies Record<Role, string>,
-      new Map(groups.map((g) => [g.role, g._count])),
-    );
   }
 }
 

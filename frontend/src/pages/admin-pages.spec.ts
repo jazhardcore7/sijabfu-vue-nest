@@ -1,6 +1,6 @@
 import { enableAutoUnmount, flushPromises } from '@vue/test-utils';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { SsoSyncData, UserItem, UserListData } from '../api/users';
+import type { UserItem, UserListData } from '../api/users';
 import { ACTORS, fakeApi, openApp, type FakeResponse } from '../test/app';
 
 enableAutoUnmount(afterEach);
@@ -128,62 +128,91 @@ describe('Daftar User', () => {
     expect(wrapper.text()).toContain('Tidak ada user yang sesuai filter.');
     expect(wrapper.find('[data-section="satker-missing"]').exists()).toBe(false);
   });
-});
-
-describe('Sinkronisasi Data SSO', () => {
-  const log: SsoSyncData['data'][number] = {
-    id: 3,
-    startedAt: '2026-11-20T02:00:00.000Z',
-    finishedAt: null,
-    createdCount: 4,
-    updatedCount: 7,
-    failedCount: 2,
-    satkerMissingCount: 1,
-    triggeredBy: 'Super Satu',
-    error: '<b>Email bentrok</b>',
+  const BARU = {
+    nip: '199204122015032009',
+    name: 'Laras Sekar Arum',
+    email: 'laras.arum@bps.go.id',
+    role: 'admin_satker',
+    jabatan: '',
+    unitKerja: 'BPS Provinsi Jawa Barat',
+    satkerTipe: 'provinsi',
+    satkerKode: '3200',
+    provinsiKode: '',
   };
-  const history = (data: SsoSyncData['data']): FakeResponse => ({
-    body: { data, meta: { ...META, total: data.length }, driver: 'fake' },
-  });
+  const fill = async (wrapper: Awaited<ReturnType<typeof open>>['wrapper']) => {
+    await wrapper.get('#user-baru-nip').setValue(BARU.nip);
+    await wrapper.get('#user-baru-name').setValue(BARU.name);
+    await wrapper.get('#user-baru-email').setValue(BARU.email);
+    await wrapper.get('#user-baru-unit').setValue(BARU.unitKerja);
+    await wrapper.get('#user-baru-satker').setValue('provinsi');
+    await wrapper.get('#user-baru-kode').setValue('3200');
+  };
 
-  it('FR-USR-2 lists the runs, with the way to users without satker', async () => {
-    const { wrapper } = await open('/admin/sso-sync', {
-      'GET /api/admin/sso-sync': () => history([log]),
-    });
-    const row = wrapper.get('[data-log="3"]');
-    for (const text of ['20 Nov 2026 09:00', 'Belum selesai', 'Super Satu', log.error]) {
-      expect(row.text()).toContain(text);
-    }
-    expect(row.get('[data-satker-missing="1"] a').attributes('href')).toBe(
-      '/admin/users?satker=kosong',
-    );
-    expect(wrapper.text()).toContain('Driver: fake');
-  });
-
-  it('FR-USR-2 runs after the confirmation, reloads the history and shows the result', async () => {
-    let runs: SsoSyncData['data'] = [];
-    let ok = true;
-    const { wrapper, calls } = await open('/admin/sso-sync', {
-      'GET /api/admin/sso-sync': () => history(runs),
-      'POST /api/admin/sso-sync': () => {
-        runs = [log];
-        return { body: { ok, message: ok ? 'Sinkronisasi selesai' : 'Sinkronisasi gagal' } };
-      },
-    });
-    expect(wrapper.text()).toContain('Belum pernah sinkronisasi.');
-    const run = async () => {
-      await wrapper.get('[data-action="sinkronkan"]').trigger('click');
-      void wrapper.get('[data-action="sinkronkan-ya"]').trigger('click');
-      await wrapper.get('[data-action="sinkronkan-ya"]').trigger('click');
-      await flushPromises();
+  it('stage 3: adds a user without a password, shows field errors and reloads the list', async () => {
+    let answer: FakeResponse = {
+      status: 422,
+      body: { message: 'NIP sudah terdaftar.', errors: { nip: ['NIP sudah terdaftar.'] } },
     };
-    await run();
-    expect(calls('POST')).toHaveLength(1);
-    expect(wrapper.get('[data-section="notice-success"]').text()).toBe('Sinkronisasi selesai');
-    expect(wrapper.find('[data-log="3"]').exists()).toBe(true);
+    const { wrapper, calls } = await open('/admin/users', {
+      'GET /api/admin/users': () => list(),
+      'POST /api/admin/users': () => answer,
+    });
+    const dialog = wrapper.get('dialog');
+    expect(dialog.attributes('open')).toBeUndefined();
+    await wrapper.get('[data-action="tambah-user"]').trigger('click');
+    await flushPromises();
+    expect(dialog.attributes('open')).toBeDefined();
+    expect(dialog.text()).toContain('Tambah User');
+    expect(dialog.find('input[type="password"]').exists()).toBe(false);
+    expect(wrapper.get<HTMLSelectElement>('#user-baru-role').element.value).toBe('');
 
-    ok = false;
-    await run();
-    expect(wrapper.get('[data-section="notice-error"]').text()).toBe('Sinkronisasi gagal');
+    await wrapper.get('#user-baru-role').setValue('admin_satker');
+    await fill(wrapper);
+    const form = wrapper.get('[data-form="tambah-user"]');
+    void form.trigger('submit');
+    await form.trigger('submit');
+    await flushPromises();
+    expect(calls('POST')).toEqual([['/api/admin/users', BARU]]);
+    expect(wrapper.get('#user-baru-nip-error').text()).toBe('NIP sudah terdaftar.');
+    expect(wrapper.get('#user-baru-nip').attributes('aria-invalid')).toBe('true');
+
+    answer = { status: 201, body: { id: 9, message: 'User Laras Sekar Arum ditambahkan.' } };
+    await form.trigger('submit');
+    await flushPromises();
+    expect(dialog.attributes('open')).toBeUndefined();
+    expect(wrapper.get('[data-section="notice-success"]').text()).toBe(
+      'User Laras Sekar Arum ditambahkan.',
+    );
+    expect(calls('GET').length).toBeGreaterThan(1);
+  });
+
+  it('stage 3: ?tambah=admin_satker opens the form with Admin Provinsi chosen', async () => {
+    const { wrapper, router } = await open('/admin/users?tambah=admin_satker', {
+      'GET /api/admin/users': () => list(),
+    });
+    const dialog = wrapper.get('dialog');
+    expect(dialog.attributes('open')).toBeDefined();
+    expect(dialog.text()).toContain('Tambah Admin Provinsi');
+    expect(wrapper.get<HTMLSelectElement>('#user-baru-role').element.value).toBe('admin_satker');
+
+    dialog.element.dispatchEvent(new Event('close'));
+    await flushPromises();
+    expect(router.currentRoute.value.query).toEqual({});
+  });
+
+  it('shows the role as a badge with the short names of the header', async () => {
+    const { wrapper } = await open('/admin/users', {
+      'GET /api/admin/users': () =>
+        list({
+          data: [
+            user(1, { role: 'admin_satker', roleLabel: 'Admin Satuan Kerja Provinsi' }),
+            user(2, { role: 'pimpinan', roleLabel: 'Pimpinan' }),
+          ],
+        }),
+    });
+    expect(wrapper.findAll('[data-user] .level-badge').map((badge) => badge.text())).toEqual([
+      'Admin Provinsi',
+      'Pimpinan',
+    ]);
   });
 });

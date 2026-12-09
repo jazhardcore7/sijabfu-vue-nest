@@ -41,12 +41,20 @@ const MENUS: Record<Role, MenuItem[]> = {
     { label: 'Regulasi', route: 'admin.regulasi.index', icon: 'book' },
     { label: 'Chat Box', route: 'messenger.index', icon: 'message' },
   ],
+  // Stage 3. Verifikasi and the reports of angka kredit open from the dashboard, not the menu
   super_admin: [
     { label: 'Dashboard', route: 'dashboard', icon: 'dashboard' },
-    { label: 'Sinkronisasi Data SSO', route: 'admin.sso-sync', icon: 'refresh' },
     { label: 'Monitoring Progress UKOM', route: 'monitoring.index', icon: 'bar-chart' },
+    { label: 'Tabulasi', route: 'tabulasi', icon: 'table' },
     { label: 'Regulasi', route: 'admin.regulasi.index', icon: 'book' },
     { label: 'Daftar User', route: 'admin.users', icon: 'user-cog' },
+  ],
+  // Stage 3: read-only
+  pimpinan: [
+    { label: 'Dashboard', route: 'dashboard', icon: 'dashboard' },
+    { label: 'Monitoring Progress UKOM', route: 'monitoring.index', icon: 'bar-chart' },
+    { label: 'Tabulasi', route: 'tabulasi', icon: 'table' },
+    { label: 'Regulasi', route: 'regulasi', icon: 'book' },
   ],
 };
 

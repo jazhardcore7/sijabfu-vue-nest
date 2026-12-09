@@ -1,18 +1,77 @@
 <script setup lang="ts">
-import { nextTick, ref, useTemplateRef } from 'vue';
+import { computed, nextTick, ref, useTemplateRef, watch } from 'vue';
+import { useRoute, useRouter } from 'vue-router';
 import { useListPath, usePageData } from '../api/usePageData';
 import type { UserListData } from '../api/users';
 import AppAlert from '../components/AppAlert.vue';
 import AppIcon from '../components/AppIcon.vue';
 import EmptyState from '../components/EmptyState.vue';
 import ListFilterBar from '../components/ListFilterBar.vue';
+import ModalDialog from '../components/ModalDialog.vue';
 import PageState from '../components/PageState.vue';
 import PaginationNav from '../components/PaginationNav.vue';
+import UserCreateForm from '../components/UserCreateForm.vue';
 import UserForm from '../components/UserForm.vue';
+import type { Role } from '../stores/auth';
 import { useFlashStore, type Flash } from '../stores/flash';
 
-/** FR-USR-1, FR-SATKER-3 */
+/** FR-USR-1, FR-SATKER-3, and Tambah User (stage 3) */
+const route = useRoute();
+const router = useRouter();
 const { data, error, load } = usePageData<UserListData>(useListPath('admin/users'));
+
+/** Short names, as in the header badge. */
+const ROLE_BADGE: Partial<Record<Role, string>> = {
+  tim_jf: 'Admin JF',
+  admin_satker: 'Admin Provinsi',
+};
+const initials = (name: string) =>
+  name
+    .split(/\s+/)
+    .filter((word) => /^[A-Za-z]/.test(word))
+    .slice(0, 2)
+    .map((word) => word[0])
+    .join('')
+    .toUpperCase();
+
+/** `?tambah=<role>` opens the form with that role, as "Tambah Admin Provinsi" on the dashboard. */
+const tambah = ref(false);
+const busy = ref(false);
+/** Counts the openings, so the form always starts empty. */
+const openings = ref(0);
+const tambahRole = computed(() => {
+  const role = route.query.tambah;
+  return data.value?.filters.role.some(({ value }) => value === role) ? (role as Role) : undefined;
+});
+async function openTambah() {
+  openings.value += 1;
+  await nextTick();
+  tambah.value = true;
+}
+watch(
+  () => [route.query.tambah, data.value !== null] as const,
+  ([role, loaded]) => {
+    if (role !== undefined && loaded && !tambah.value) void openTambah();
+  },
+  { immediate: true },
+);
+/** Closing the form drops `?tambah`, so a reload does not open it again. */
+watch(tambah, async (open) => {
+  if (!open && route.query.tambah !== undefined) {
+    const query = Object.fromEntries(
+      Object.entries(route.query).filter(([key]) => key !== 'tambah'),
+    );
+    await router.replace({ query });
+  }
+});
+/** Esc must not hide the answer to a running request. */
+function keepWhileBusy(event: Event) {
+  if (busy.value) event.preventDefault();
+}
+async function added(message: string) {
+  tambah.value = false;
+  await done({ type: 'success', message });
+}
 
 const notice = ref<Flash | null>(useFlashStore().take());
 const alerts = useTemplateRef('alerts');
@@ -30,11 +89,22 @@ async function done(result: Flash) {
 
 <template>
   <div>
-    <div class="page-header">
-      <h1 class="page-header-title"><AppIcon name="user-cog" /> Daftar User</h1>
-      <p class="page-header-desc">
-        Cari user, filter role, ubah role dan satuan kerja, serta aktifkan atau nonaktifkan akun
-      </p>
+    <div class="page-header user-header">
+      <div>
+        <h1 class="page-header-title"><AppIcon name="user-cog" /> Daftar User</h1>
+        <p class="page-header-desc">
+          Tambah akun, cari user, ubah role dan satuan kerja, serta aktifkan atau nonaktifkan akun.
+        </p>
+      </div>
+      <button
+        type="button"
+        class="btn btn--primary"
+        data-action="tambah-user"
+        :disabled="!data"
+        @click="openTambah"
+      >
+        <AppIcon name="user-plus" /> Tambah User
+      </button>
     </div>
 
     <div class="stack">
@@ -77,22 +147,31 @@ async function done(result: Flash) {
             <table class="table">
               <thead>
                 <tr>
-                  <th>Nama &amp; NIP</th>
-                  <th>Email</th>
-                  <th>Role</th>
-                  <th>Satuan Kerja</th>
-                  <th>Status</th>
-                  <th>Ubah</th>
+                  <th scope="col">Nama &amp; NIP</th>
+                  <th scope="col">Email</th>
+                  <th scope="col">Role</th>
+                  <th scope="col">Satuan Kerja</th>
+                  <th scope="col">Status</th>
+                  <th scope="col">Ubah</th>
                 </tr>
               </thead>
               <tbody>
                 <tr v-for="user in data.data" :key="user.id" :data-user="user.id">
                   <td>
-                    <div class="cell-strong">{{ user.name }}</div>
-                    <div class="cell-sub">NIP {{ user.nip }}</div>
+                    <div class="user-cell">
+                      <span class="user-avatar" aria-hidden="true">{{ initials(user.name) }}</span>
+                      <div class="min-w-0">
+                        <div class="cell-strong">{{ user.name }}</div>
+                        <div class="cell-sub">NIP {{ user.nip }}</div>
+                      </div>
+                    </div>
                   </td>
                   <td class="cell-sub">{{ user.email }}</td>
-                  <td class="nowrap">{{ user.roleLabel }}</td>
+                  <td class="nowrap">
+                    <span class="level-badge" :data-level="user.role" :title="user.roleLabel">
+                      {{ ROLE_BADGE[user.role] ?? user.roleLabel }}
+                    </span>
+                  </td>
                   <td class="nowrap" :data-satker="user.satkerTipe ?? 'kosong'">
                     <template v-if="user.satkerTipe">
                       <div>
@@ -119,6 +198,37 @@ async function done(result: Flash) {
         </template>
       </div>
     </div>
+
+    <ModalDialog
+      v-model:open="tambah"
+      :title="tambahRole === 'admin_satker' ? 'Tambah Admin Provinsi' : 'Tambah User'"
+      class="modal--wide"
+      @cancel="keepWhileBusy"
+    >
+      <UserCreateForm
+        v-if="data"
+        id="user-baru"
+        :key="openings"
+        v-model:busy="busy"
+        :filters="data.filters"
+        :role="tambahRole"
+        @saved="added"
+      />
+      <template #footer>
+        <button type="button" class="btn btn--secondary" :disabled="busy" @click="tambah = false">
+          Batal
+        </button>
+        <button
+          type="submit"
+          form="user-baru"
+          class="btn btn--primary"
+          :disabled="busy"
+          :aria-busy="busy"
+        >
+          <AppIcon name="user-plus" /> Tambah
+        </button>
+      </template>
+    </ModalDialog>
   </div>
 </template>
 
@@ -126,5 +236,30 @@ async function done(result: Flash) {
 /* Stays below the sticky navbar when the result gets the focus */
 .user-alerts {
   scroll-margin-top: 96px;
+}
+.user-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--sp-4);
+}
+.user-cell {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+}
+.user-avatar {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: var(--c-sidebar-active);
+  color: var(--c-sidebar-active-text);
+  font-size: var(--fs-xs);
+  font-weight: var(--fw-bold);
 }
 </style>

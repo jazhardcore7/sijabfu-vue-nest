@@ -35,13 +35,10 @@ const MENUS: Record<keyof typeof ACTORS, string[]> = {
     'Regulasi',
     'Chat Box',
   ],
-  super_admin: [
-    'Dashboard',
-    'Sinkronisasi Data SSO',
-    'Monitoring Progress UKOM',
-    'Regulasi',
-    'Daftar User',
-  ],
+  // Stage 3: no Sinkronisasi Data SSO, no Pelaporan Angka Kredit and no Chat Box
+  super_admin: ['Dashboard', 'Monitoring Progress UKOM', 'Tabulasi', 'Regulasi', 'Daftar User'],
+  // Stage 3: read-only, Regulasi is the reading page
+  pimpinan: ['Dashboard', 'Monitoring Progress UKOM', 'Tabulasi', 'Regulasi'],
 };
 
 describe('FR-DASH-2 sidebar menus', () => {
@@ -99,6 +96,17 @@ describe('FR-DASH-1 layout', () => {
 
     await router.push({ name: 'verifikasi.show', params: { id: 5 } });
     expect(router.currentRoute.value.name).toBe('verifikasi.show');
+  });
+
+  it.each([
+    ['super_admin', 'Super Admin', 'Tingkatan: Super Admin'],
+    ['pimpinan', 'Pimpinan', 'Tingkatan: Pimpinan'],
+  ] as const)('gives %s its header badge', async (actor, label, tingkatan) => {
+    fakeApi(() => ACTORS[actor]);
+    const { wrapper } = await openApp('/regulasi');
+    const badge = wrapper.get('.level-badge');
+    expect([badge.attributes('data-level'), badge.text()]).toEqual([actor, label]);
+    expect(wrapper.get('.profile-panel-meta').text()).toContain(tingkatan);
   });
 
   it('opens the sidebar as a drawer; overlay click, Esc and navigation close it', async () => {

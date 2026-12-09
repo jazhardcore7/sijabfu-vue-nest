@@ -5,7 +5,6 @@ import { useListPath, usePageData } from '../api/usePageData';
 import AppAlert from '../components/AppAlert.vue';
 import DashboardPegawai from '../components/DashboardPegawai.vue';
 import DashboardSatker from '../components/DashboardSatker.vue';
-import DashboardStaff from '../components/DashboardStaff.vue';
 import DashboardTimJf from '../components/DashboardTimJf.vue';
 import PageState from '../components/PageState.vue';
 import { useFlashStore } from '../stores/flash';
@@ -25,8 +24,8 @@ const hasMessage = computed(() => notice !== null || error.value !== null || !da
     <template v-if="data && !error">
       <DashboardPegawai v-if="data.type === 'pegawai'" :data="data" />
       <DashboardSatker v-else-if="data.type === 'admin_satker'" :data="data" />
-      <DashboardTimJf v-else-if="data.type === 'tim_jf'" :data="data" />
-      <DashboardStaff v-else :data="data" />
+      <!-- Tim JF, Super Admin and Pimpinan (stage 3) -->
+      <DashboardTimJf v-else :data="data" />
     </template>
   </div>
 </template>

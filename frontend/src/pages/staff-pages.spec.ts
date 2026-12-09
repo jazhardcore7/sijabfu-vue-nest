@@ -325,6 +325,35 @@ describe('Monitoring page', () => {
     await input.trigger('change');
   }
 
+  it('stage 3: Pimpinan reads the cards without actions or files', async () => {
+    const { wrapper } = await open(
+      '/monitoring',
+      {
+        'GET /api/monitoring': () => ({
+          body: view([
+            item('verifikasi', { id: 5 }),
+            item('disetujui', { id: 6 }),
+            item('selesai', { id: 7, hasSurat: true, hasSertifikat: true, hasilUkom: 'Kompeten' }),
+          ]),
+        }),
+      },
+      ACTORS.pimpinan,
+    );
+    expect(wrapper.findAll('[data-usulan]')).toHaveLength(3);
+    for (const selector of [
+      '.control-panel-box',
+      '[data-action="ke-verifikasi"]',
+      '[data-form]',
+      '[data-action="rollback"]',
+      '[data-action="preview-surat"]',
+      '[data-action="preview-sertifikat"]',
+    ]) {
+      expect([selector, wrapper.find(selector).exists()]).toEqual([selector, false]);
+    }
+    expect(wrapper.get('[data-usulan="7"]').text()).toContain('Hasil UKOM: Kompeten');
+    expect(wrapper.get('.page-header-desc').text()).not.toContain('terbitkan surat usulan');
+  });
+
   it('FR-MON-1 counts are links that keep the other filters and drop the page', async () => {
     const { wrapper } = await openMonitoring(
       () => [item('disetujui')],

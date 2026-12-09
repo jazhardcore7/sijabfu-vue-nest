@@ -49,6 +49,7 @@ export const ACTORS = {
   },
   tim_jf: { role: 'tim_jf', satkerTipe: 'pusat', satkerKode: '0000' },
   super_admin: { role: 'super_admin', satkerTipe: 'pusat', satkerKode: '0000' },
+  pimpinan: { role: 'pimpinan', satkerTipe: 'pusat', satkerKode: '0000' },
 } as const satisfies Record<string, Partial<User> & { role: Role }>;
 export type Actor = keyof typeof ACTORS;
 

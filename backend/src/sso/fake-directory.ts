@@ -1,5 +1,8 @@
+import { DUMMY_ACCOUNTS } from './dummy-accounts';
+
 /**
- * FICTIONAL directory for the "fake" SSO and SIMPEG drivers (FR-USR-3).
+ * FICTIONAL directory for the "fake" SSO and SIMPEG drivers (FR-USR-3): the ten demo people, then
+ * every dummy account (stage 3), so "Sinkron SIMPEG" finds them too.
  * satkerKode: BPS area code, 4 digits (0000 Pusat, xx00 Provinsi, otherwise Kabupaten/Kota).
  * Siti has no satker code on purpose; "Tanpa Satker" stands for a new user without satker data.
  */
@@ -13,7 +16,7 @@ export interface FakePerson {
   satkerKode?: string;
 }
 
-export const FAKE_DIRECTORY: readonly FakePerson[] = [
+const DEMO_PEOPLE: readonly FakePerson[] = [
   {
     nip: '198501012010011001',
     ssoId: 'fake-sso-0001',
@@ -102,4 +105,17 @@ export const FAKE_DIRECTORY: readonly FakePerson[] = [
     unitKerja: 'BPS RI Pusat',
     satkerKode: '0000',
   },
+];
+
+export const FAKE_DIRECTORY: readonly FakePerson[] = [
+  ...DEMO_PEOPLE,
+  ...DUMMY_ACCOUNTS.map((account, i) => ({
+    nip: account.nip,
+    ssoId: `fake-sso-${String(DEMO_PEOPLE.length + i + 1).padStart(4, '0')}`,
+    name: account.name,
+    email: account.email,
+    jabatan: account.jabatan,
+    unitKerja: account.unitKerja,
+    ...(account.satkerKode ? { satkerKode: account.satkerKode } : {}),
+  })),
 ];

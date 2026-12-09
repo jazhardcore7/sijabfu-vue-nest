@@ -5,7 +5,7 @@ import type { ListQuery } from '../usulan/usulan-list.service';
 import { TabulasiService, tabulasiCsv, type Tabulasi } from './tabulasi.service';
 
 /** Tabulasi: rekap usulan per satker, with the same table as CSV. */
-@Roles('tim_jf', 'super_admin')
+@Roles('tim_jf', 'super_admin', 'pimpinan')
 @Controller('tabulasi')
 export class TabulasiController {
   constructor(private readonly tabulasi: TabulasiService) {}

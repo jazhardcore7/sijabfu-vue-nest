@@ -2,15 +2,23 @@
 import { computed, useId } from 'vue';
 import type { TimJfDashboardData } from '../api/dashboard';
 import { useAuthStore } from '../stores/auth';
+import AppIcon from './AppIcon.vue';
 import DashboardJfFilter from './DashboardJfFilter.vue';
 import DashboardRingkasan from './DashboardRingkasan.vue';
 import DashboardTracking from './DashboardTracking.vue';
 import EmptyState from './EmptyState.vue';
 
-/** Dashboard of Tim Pembinaan JF. The JF filter is in the address and goes to the server. */
+/**
+ * Dashboard of Tim Pembinaan JF, also for Super Admin and Pimpinan (stage 3). The JF filter is in
+ * the address and goes to the server.
+ */
 const props = defineProps<{ data: TimJfDashboardData }>();
 
 const auth = useAuthStore();
+/** The server refuses Verifikasi to Pimpinan. */
+const bukaVerifikasi = computed(() => auth.user?.role !== 'pimpinan');
+/** Only a Super Admin adds accounts. */
+const bolehTambah = computed(() => auth.user?.role === 'super_admin');
 const angka = new Intl.NumberFormat('id-ID');
 const kosong = computed(() => props.data.ringkasan.total === 0);
 
@@ -97,13 +105,15 @@ const rentang = computed(() => {
               <span data-value="tertunda"
                 >{{ angka.format(data.perluPerhatian.total) }} usulan tertunda</span
               >
-              <span aria-hidden="true">·</span>
-              <RouterLink
-                :to="{ name: 'verifikasi.index' }"
-                class="tj-link"
-                data-action="lihat-semua"
-                >Lihat semua</RouterLink
-              >
+              <template v-if="bukaVerifikasi">
+                <span aria-hidden="true">·</span>
+                <RouterLink
+                  :to="{ name: 'verifikasi.index' }"
+                  class="tj-link"
+                  data-action="lihat-semua"
+                  >Lihat semua</RouterLink
+                >
+              </template>
             </p>
           </div>
           <ul v-if="data.perluPerhatian.items.length" class="tj-attn">
@@ -118,6 +128,7 @@ const rentang = computed(() => {
                 }}
               </span>
               <RouterLink
+                v-if="bukaVerifikasi"
                 :to="{ name: 'verifikasi.show', params: { id: item.id } }"
                 class="tj-link tj-open"
                 data-action="buka"
@@ -211,6 +222,14 @@ const rentang = computed(() => {
             <dd>{{ angka.format(role.value) }}</dd>
           </div>
         </dl>
+        <RouterLink
+          v-if="bolehTambah"
+          :to="{ name: 'admin.users', query: { tambah: 'admin_satker' } }"
+          class="btn btn--primary btn--block tj-tambah"
+          data-action="tambah-admin-provinsi"
+        >
+          <AppIcon name="user-plus" /> Tambah Admin Provinsi
+        </RouterLink>
       </article>
     </div>
   </section>
@@ -222,6 +241,9 @@ const rentang = computed(() => {
 }
 .tj-row--single {
   grid-template-columns: minmax(0, 1fr);
+}
+.tj-tambah {
+  margin-top: var(--sp-5);
 }
 
 .tj-attn {

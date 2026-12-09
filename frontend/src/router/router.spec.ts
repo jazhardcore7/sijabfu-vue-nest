@@ -35,6 +35,8 @@ describe('Route guards', () => {
   });
 
   const STAFF = ['tim_jf', 'super_admin'];
+  // Stage 3: Pimpinan reads Monitoring and Tabulasi
+  const BACA = [...STAFF, 'pimpinan'];
   it.each<[string, string[]]>([
     ['/pengajuan', ['pegawai_pusat']],
     ['/pelacakan-status', ['pegawai_pusat', 'pegawai_daerah', 'pegawai_tanpa_satker']],
@@ -43,11 +45,12 @@ describe('Route guards', () => {
     ['/satker/pelacakan', ['admin_satker']],
     ['/chat', ['pegawai_pusat', 'pegawai_daerah', 'pegawai_tanpa_satker', 'admin_satker']],
     ['/verifikasi', STAFF],
-    ['/monitoring', STAFF],
+    ['/monitoring', BACA],
+    ['/tabulasi', BACA],
+    ['/laporan-angka-kredit', STAFF],
     ['/admin/regulasi', STAFF],
     ['/messenger', STAFF],
     ['/admin/users', ['super_admin']],
-    ['/admin/sso-sync', ['super_admin']],
     ['/regulasi', Object.keys(ACTORS)],
     ['/tim-kerja', Object.keys(ACTORS)],
     ['/alur-layanan', Object.keys(ACTORS)],
@@ -61,6 +64,13 @@ describe('Route guards', () => {
       ]);
       wrapper.unmount();
     }
+  });
+
+  it('stage 3: has no Sinkronisasi Data SSO page any more', async () => {
+    fakeApi(() => ACTORS.super_admin);
+    const { wrapper, router } = await openApp('/admin/sso-sync');
+    expect(router.resolve('/admin/sso-sync').name).toBe('not-found');
+    expect(wrapper.get('.empty-state-title').text()).toBe('404 - Halaman tidak ditemukan');
   });
 
   it('shows the 404 page for an unknown address', async () => {

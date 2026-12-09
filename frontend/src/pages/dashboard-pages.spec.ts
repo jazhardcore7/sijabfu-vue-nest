@@ -4,7 +4,6 @@ import type {
   DashboardData,
   PegawaiDashboardData,
   SatkerDashboardData,
-  StaffDashboardData,
   TimJfDashboardData,
 } from '../api/dashboard';
 import type { AuthUser } from '../stores/auth';
@@ -497,127 +496,6 @@ describe('Admin Provinsi dashboard (stage 2B)', () => {
   });
 });
 
-describe('Staff dashboard', () => {
-  const bars = [{ key: 'verifikasi', label: 'Verifikasi', value: 2 }];
-  const data = (part: Partial<StaffDashboardData> = {}): StaffDashboardData => ({
-    type: 'staf',
-    charts: { status: bars, jenis: bars, bulan: bars },
-    usulan: {
-      data: [
-        {
-          id: 5,
-          statusKey: 'perbaikan',
-          statusLabel: 'Perbaikan',
-          hasilVerifikasi: 'tms',
-          catatan: 'Perbaiki SKP',
-          namaLengkap: 'Budi',
-          nip: '123',
-          email: 'budi@example.test',
-          satuanKerja: 'BPS RI',
-          jabatanFungsional: 'Statistisi',
-          jenisUsulan: 'Inpassing',
-          nomorSurat: '001/TEST',
-          halSurat: 'Uji',
-          submittedAt: '2026-12-02T20:00:00.000Z',
-          diajukanOleh: 'Admin Jabar (Admin Satuan Kerja Provinsi)',
-          hasSurat: false,
-          hasSertifikat: false,
-          hasilUkom: null,
-        },
-      ],
-      meta: { page: 2, perPage: 15, total: 31 },
-    },
-    superAdmin: null,
-    ...part,
-  });
-
-  it('FR-DASH-4 shows charts, link cards and the paged table with "Diajukan oleh"', async () => {
-    // Super Admin: Tim JF has its own dashboard since stage 2A
-    const { wrapper, calls } = await dashboard(ACTORS.super_admin, data());
-    expect(wrapper.findAll('[data-chart]').map((chart) => chart.attributes('data-chart'))).toEqual([
-      'per-status',
-      'per-jenis',
-      'per-bulan',
-    ]);
-    expect(wrapper.findAll('.link-card')).toHaveLength(3);
-    expect(wrapper.findAll('.link-item-row')).toHaveLength(18);
-    for (const link of wrapper.findAll('main a[target="_blank"]')) {
-      expect(link.attributes('rel')).toBe('noopener noreferrer');
-    }
-    expect(wrapper.get('.akses-cepat a').text()).toContain('RESPONSE');
-
-    const row = wrapper.get('[data-usulan="5"]');
-    for (const text of [
-      '16',
-      'Diajukan oleh: Admin Jabar (Admin Satuan Kerja Provinsi)',
-      'Diajukan: 03 Des 2026 03:00',
-      'Hasil verifikasi: TMS',
-      'Catatan: Perbaiki SKP',
-    ]) {
-      expect(row.text()).toContain(text);
-    }
-    expect(row.findAll('a').map((link) => link.attributes('href'))).toEqual([
-      '/verifikasi/5',
-      '/monitoring?q=123',
-    ]);
-    expect(wrapper.get('.group-count').text()).toBe('Total: 31 Pengajuan');
-
-    await click(wrapper, '[rel="next"]');
-    expect(calls('GET')).toContain('/api/dashboard?page=3');
-    expect(wrapper.find('[data-section="sso-sync-card"]').exists()).toBe(false);
-  });
-
-  const usersPerRole = [{ key: 'pegawai', label: 'Pegawai', value: 6 }];
-  const ssoSync = {
-    startedAt: '2026-11-20T02:00:00.000Z',
-    finishedAt: null,
-    createdCount: 4,
-    updatedCount: 7,
-    failedCount: 2,
-    error: 'Timeout NIP 123',
-  };
-
-  it('FR-DASH-5 shows the last SSO sync and the users per role to a Super Admin', async () => {
-    const { wrapper } = await dashboard(
-      ACTORS.super_admin,
-      data({ superAdmin: { ssoSync, usersPerRole } }),
-    );
-    const sso = (key: string) => wrapper.get(`[data-sso="${key}"]`).text();
-    expect(['started', 'finished', 'created', 'updated', 'failed', 'error'].map(sso)).toEqual([
-      '20 Nov 2026 09:00',
-      'Belum selesai',
-      '4',
-      '7',
-      '2',
-      'Error: Timeout NIP 123',
-    ]);
-    expect(wrapper.get('[data-chart="user-per-role"] .dash-bar-value').text()).toBe('6');
-  });
-
-  it('FR-DASH-5 runs the sync only after the confirmation, then opens its page', async () => {
-    let answer: FakeResponse = { status: 500, body: { message: 'Rusak' } };
-    const { wrapper, router, calls } = await dashboard(
-      ACTORS.super_admin,
-      data({ superAdmin: { ssoSync: null, usersPerRole } }),
-      { 'POST /api/admin/sso-sync': () => answer },
-    );
-    expect(wrapper.get('[data-sso="empty"]').text()).toBe('Belum pernah sinkronisasi.');
-
-    await click(wrapper, '[data-action="sinkronkan"]');
-    expect(wrapper.get('dialog').text()).toContain('Jalankan sinkronisasi data SSO sekarang?');
-    expect(calls('POST')).toEqual([]);
-    await click(wrapper, '[data-action="sinkronkan-ya"]');
-    expect(wrapper.get('[data-section="sync-error"]').text()).toBe('Rusak');
-
-    answer = { body: { ok: true, message: 'Sinkronisasi selesai' } };
-    await click(wrapper, '[data-action="sinkronkan"]');
-    await click(wrapper, '[data-action="sinkronkan-ya"]');
-    expect(calls('POST')).toHaveLength(2);
-    expect(router.currentRoute.value.name).toBe('admin.sso-sync');
-    expect(wrapper.text()).toContain('Sinkronisasi selesai');
-  });
-});
-
 describe('Tim JF dashboard', () => {
   const MONTHS = [
     'Jan',
@@ -681,7 +559,7 @@ describe('Tim JF dashboard', () => {
       { key: 'pegawai', label: 'Pegawai', value: 14820 },
       { key: 'admin_satker', label: 'Admin Provinsi', value: 20 },
       { key: 'tim_jf', label: 'Admin JF', value: 20 },
-      { key: 'super_admin', label: 'Super Admin', value: 19 },
+      { key: 'pimpinan', label: 'Pimpinan', value: 9 },
     ],
     ...part,
   });
@@ -751,11 +629,16 @@ describe('Tim JF dashboard', () => {
     expect(tren.findAll('tr').map((tr) => tr.text())).toHaveLength(12);
 
     expect(wrapper.get('[data-role="pegawai"]').text()).toBe('Pegawai14.820');
-    const pengguna = wrapper.get('[data-section="pengguna"]').text();
-    for (const label of ['Pegawai', 'Admin Provinsi', 'Admin JF', 'Super Admin']) {
-      expect(pengguna).toContain(label);
-    }
-    expect(pengguna).not.toContain('Pimpinan');
+    // Stage 3: the rows of the mockup, Pimpinan included
+    const pengguna = wrapper
+      .findAll('[data-section="pengguna"] [data-role]')
+      .map((row) => [row.get('dt').text(), row.get('dd').text()]);
+    expect(pengguna).toEqual([
+      ['Pegawai', '14.820'],
+      ['Admin Provinsi', '20'],
+      ['Admin JF', '20'],
+      ['Pimpinan', '9'],
+    ]);
     expect(wrapper.text()).not.toContain('Tambah Admin Provinsi');
   });
 
@@ -793,6 +676,37 @@ describe('Tim JF dashboard', () => {
       expect(wrapper.find(`[data-section="${section}"]`).exists()).toBe(false);
     }
     expect(wrapper.find('[data-section="pengguna"]').exists()).toBe(true);
+  });
+  it('stage 3: gives Super Admin the same dashboard with "Tambah Admin Provinsi"', async () => {
+    const { wrapper, router, calls } = await dashboard(ACTORS.super_admin, data());
+    for (const section of ['ringkasan', 'tracking', 'perlu-perhatian', 'tren', 'pengguna']) {
+      expect(wrapper.find(`[data-section="${section}"]`).exists()).toBe(true);
+    }
+    expect(wrapper.findAll('[data-action="buka"]')).toHaveLength(2);
+    expect(wrapper.find('[data-action="lihat-semua"]').exists()).toBe(true);
+    const tambah = wrapper.get('[data-section="pengguna"] [data-action="tambah-admin-provinsi"]');
+    expect(tambah.text()).toBe('Tambah Admin Provinsi');
+    expect(tambah.attributes('href')).toBe('/admin/users?tambah=admin_satker');
+
+    await wrapper.get('#tj-jf').setValue('Statistisi');
+    await flushPromises();
+    expect(calls('GET')).toContain('/api/dashboard?jf=Statistisi');
+    expect(wrapper.find('[data-action="tambah-admin-provinsi"]').exists()).toBe(true);
+
+    await click(wrapper, '[data-action="lihat-semua"]');
+    expect(router.currentRoute.value.name).toBe('verifikasi.index');
+  });
+
+  it('stage 3: gives Pimpinan the dashboard without links to Verifikasi or adding users', async () => {
+    const { wrapper } = await dashboard(ACTORS.pimpinan, data());
+    const attn = wrapper.get('[data-section="perlu-perhatian"]');
+    expect(attn.findAll('li')).toHaveLength(2);
+    expect(attn.find('[data-action="buka"]').exists()).toBe(false);
+    expect(attn.find('[data-action="lihat-semua"]').exists()).toBe(false);
+    expect(wrapper.find('[data-action="tambah-admin-provinsi"]').exists()).toBe(false);
+    expect(wrapper.get('[data-section="pengguna"] [data-role="pimpinan"]').text()).toBe(
+      'Pimpinan9',
+    );
   });
 });
 

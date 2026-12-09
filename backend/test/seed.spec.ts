@@ -2,7 +2,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { verify } from 'argon2';
 import { seed } from '../prisma/seed';
-import { ANDI_NIP, BUDI_NIP, DEMO_ACCOUNTS } from '../prisma/seed-data';
+import { ANDI_NIP, BUDI_NIP, DEMO_ACCOUNTS, DUMMY_ACCOUNTS } from '../prisma/seed-data';
 import { seedAccounts } from '../scripts/seed-accounts';
 import { tahunBerjalan } from '../src/angka-kredit/angka-kredit.service';
 import { BERKAS_PERSYARATAN } from '../src/common/domain';
@@ -11,7 +11,15 @@ import { storageRoot } from '../src/config/env';
 import type { User } from '../src/generated/prisma/client';
 import { PrismaService } from '../src/prisma/prisma.service';
 import { FAKE_DIRECTORY } from '../src/sso/fake-directory';
-import { createTestApp, createUser, newAgent, ssoLogin, type TestApp } from './support/app';
+import {
+  createTestApp,
+  createUser,
+  newAgent,
+  post,
+  signedIn,
+  ssoLogin,
+  type TestApp,
+} from './support/app';
 
 const SITI_NIP = '199808182022032005';
 
@@ -47,11 +55,11 @@ describe('Seed data (PRD 6.3)', () => {
   const byNip = (nip: string) => users.find((u) => u.nip === nip)!;
   const ofRole = (role: string) => users.filter((u) => u.role === role);
 
-  it('creates 80 accounts, 20 per role, the regulations and no known password', async () => {
-    expect(users).toHaveLength(80);
+  it('creates 100 accounts, 20 per role, the regulations and no known password', async () => {
+    expect(users).toHaveLength(100);
     expect(
-      ['pegawai', 'admin_satker', 'tim_jf', 'super_admin'].map((r) => ofRole(r).length),
-    ).toEqual([20, 20, 20, 20]);
+      ['pegawai', 'admin_satker', 'tim_jf', 'super_admin', 'pimpinan'].map((r) => ofRole(r).length),
+    ).toEqual([20, 20, 20, 20, 20]);
     for (const user of users) expect(await verify(user.passwordHash, 'password')).toBe(false);
 
     const regulasi = await prisma.regulasi.findMany();
@@ -66,17 +74,57 @@ describe('Seed data (PRD 6.3)', () => {
     }
   });
 
-  it('has a fake directory of 10 people, two without a satker code', () => {
-    expect(FAKE_DIRECTORY).toHaveLength(10);
+  it('has a fake directory of the 10 demo people and all 91 dummy accounts', () => {
+    // Stage 3: the dummy accounts are in it, so the SIMPEG sync finds them
+    expect(FAKE_DIRECTORY).toHaveLength(101);
+    expect(new Set(FAKE_DIRECTORY.map((p) => p.nip)).size).toBe(101);
+    expect(new Set(FAKE_DIRECTORY.map((p) => p.ssoId)).size).toBe(101);
     expect(FAKE_DIRECTORY.filter((p) => !p.satkerKode).map((p) => p.name)).toEqual([
       'Siti Rahmawati, S.Tr.Stat.',
       'Contoh Pegawai Tanpa Satker',
+      'Rizky Ramadhan, S.Tr.Stat.',
     ]);
+    for (const account of DUMMY_ACCOUNTS) {
+      expect(FAKE_DIRECTORY.find((p) => p.nip === account.nip)).toMatchObject({
+        name: account.name,
+        email: account.email,
+        jabatan: account.jabatan,
+        unitKerja: account.unitKerja,
+      });
+    }
+  });
+
+  it('Sinkron SIMPEG finds the dummy accounts and changes nothing', async () => {
+    const dewi = byNip('199204122015032001');
+    const pegawai = await signedIn(app, dewi);
+    const own = await post(pegawai, '/api/pengajuan/sinkron');
+    expect(own.body).toMatchObject({
+      ok: true,
+      message: 'Data berhasil disinkronkan dengan SIMPEG/SIASN.',
+    });
+
+    const rina = byNip('199112252014032002');
+    const admin = await signedIn(app, byNip('199001012015011001'));
+    const forAdmin = await post(admin, `/api/satker/pegawai/${rina.id}/sinkron`);
+    expect(forAdmin.body).toMatchObject({
+      ok: true,
+      message: `Data ${rina.name} berhasil disinkronkan dengan SIMPEG/SIASN.`,
+      outOfScope: false,
+    });
+
+    // The directory has the seeded values, so nothing changes
+    const fields = ['name', 'jabatan', 'unitKerja', 'satkerTipe', 'satkerKode', 'provinsiKode'];
+    for (const user of [dewi, rina]) {
+      const after = await prisma.user.findUniqueOrThrow({ where: { id: user.id } });
+      for (const field of fields) {
+        expect(after[field as keyof User]).toEqual(user[field as keyof User]);
+      }
+    }
   });
 
   it('gives every account a unique NIP and email and a valid satker', () => {
-    expect(new Set(users.map((u) => u.nip)).size).toBe(80);
-    expect(new Set(users.map((u) => u.email)).size).toBe(80);
+    expect(new Set(users.map((u) => u.nip)).size).toBe(100);
+    expect(new Set(users.map((u) => u.email)).size).toBe(100);
     for (const user of users) {
       // Date of birth, TMT CPNS, sex (1 or 2; one demo NIP has 3), sequence
       const [, born, tmt, sex] = /^(\d{8})(\d{6})(\d)\d{3}$/.exec(user.nip) ?? [];
@@ -115,7 +163,7 @@ describe('Seed data (PRD 6.3)', () => {
       expect(admins.some((a) => a.provinsiKode === daerah.provinsiKode)).toBe(true);
     }
 
-    for (const user of [...ofRole('tim_jf'), ...ofRole('super_admin')]) {
+    for (const user of [...ofRole('tim_jf'), ...ofRole('super_admin'), ...ofRole('pimpinan')]) {
       expect([user.nip, user.satkerTipe]).toEqual([user.nip, 'pusat']);
     }
     for (const user of ofRole('tim_jf')) {
@@ -286,19 +334,19 @@ describe('Seed data (PRD 6.3)', () => {
     const other = await createUser(app);
     const path = join(process.env.SIJABFU_TEST_DIR!, 'AKUN_UJI.md');
 
-    expect(await seedAccounts(prisma, path)).toBe(80);
+    expect(await seedAccounts(prisma, path)).toBe(100);
 
     const markdown = readFileSync(path, 'utf8');
     const rows = [...markdown.matchAll(/\| `(\d+)` \| `([A-Za-z0-9]{16})` \|/g)];
-    expect(rows).toHaveLength(80);
+    expect(rows).toHaveLength(100);
     for (const [, nip, password] of rows) {
       const user = await prisma.user.findUniqueOrThrow({ where: { nip } });
       expect(await verify(user.passwordHash, password)).toBe(true);
     }
     expect(markdown).not.toContain(other.nip);
     expect(await prisma.user.findUnique({ where: { id: other.id } })).toEqual(other);
-    // 80 hashes and 80 checks
-  }, 180_000);
+    // 100 hashes and 100 checks
+  }, 240_000);
 
   it('refuses both commands in production', async () => {
     process.env.NODE_ENV = 'production';
