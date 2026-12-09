@@ -6,6 +6,8 @@ import { fieldError } from '../common/errors';
 import { authLocalEnabled } from '../config/env';
 import type { User } from '../generated/prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
+import { FAKE_DIRECTORY } from '../sso/fake-directory';
+import { assertFakeDriver } from '../sso/fake-driver';
 import type { SsoIdentity } from '../sso/sso-provider';
 import { UsulanPolicy } from '../usulan/usulan.policy';
 import { AKUN_NONAKTIF } from './auth.messages';
@@ -20,6 +22,19 @@ export interface AuthUser {
   /** Reason shown instead of Pengajuan Usulan, when the user may not submit (FR-SATKER-6). */
   submitDenied: string | null;
 }
+
+/** An account offered on the login page while the fake SSO driver is active. */
+export interface DemoAccount {
+  nip: string;
+  name: string;
+  role: Role;
+  roleLabel: string;
+  jabatan: string | null;
+  unitKerja: string | null;
+}
+
+/** How many accounts per role the login page offers. */
+const DEMO_PER_ROLE = 3;
 
 @Injectable()
 export class AuthService {
@@ -84,5 +99,37 @@ export class AuthService {
       canSubmitUsulan: submitDenied === null,
       submitDenied,
     };
+  }
+
+  /**
+   * Active accounts from the fake SSO directory, a few per role, for one-click login on the login
+   * page. Empty unless the fake SSO driver may run, so never in production.
+   */
+  async demoAccounts(): Promise<DemoAccount[]> {
+    try {
+      assertFakeDriver(process.env.SSO_DRIVER);
+    } catch {
+      return [];
+    }
+    const order = FAKE_DIRECTORY.map((p) => p.nip);
+    const users = await this.prisma.user.findMany({
+      where: { nip: { in: order }, isActive: true },
+    });
+    users.sort((a, b) => order.indexOf(a.nip) - order.indexOf(b.nip));
+
+    const roles = Object.keys(ROLE_LABELS) as Role[];
+    return roles.flatMap((role) =>
+      users
+        .filter((u) => u.role === role)
+        .slice(0, DEMO_PER_ROLE)
+        .map((u) => ({
+          nip: u.nip,
+          name: u.name,
+          role,
+          roleLabel: ROLE_LABELS[role],
+          jabatan: u.jabatan,
+          unitKerja: u.unitKerja,
+        })),
+    );
   }
 }

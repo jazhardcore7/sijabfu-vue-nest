@@ -110,6 +110,30 @@ describe('Authentication', () => {
     });
   });
 
+  describe('Demo accounts', () => {
+    it('lists active directory accounts by role, and none in production', async () => {
+      const active = await createUser(app, { nip: '196803121994031001', role: 'pimpinan' });
+      const inactive = await createUser(app, {
+        nip: '196907251995032001',
+        role: 'pimpinan',
+        isActive: false,
+      });
+      const outside = await createUser(app, { role: 'pimpinan' });
+
+      const response = await newAgent(app).get('/api/auth/demo-accounts').expect(200);
+      const { accounts } = response.body as { accounts: { nip: string }[] };
+      const nips = accounts.map((a) => a.nip);
+      expect(accounts).toContainEqual(
+        expect.objectContaining({ nip: active.nip, role: 'pimpinan', roleLabel: 'Pimpinan' }),
+      );
+      expect(nips).not.toContain(inactive.nip);
+      expect(nips).not.toContain(outside.nip);
+
+      process.env.NODE_ENV = 'production';
+      await newAgent(app).get('/api/auth/demo-accounts').expect(200, { accounts: [] });
+    });
+  });
+
   describe('FR-AUTH-3 local login', () => {
     it('signs in with NIP and password and never returns the hash', async () => {
       const user = await createUser(app);
