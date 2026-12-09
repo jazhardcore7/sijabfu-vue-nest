@@ -1353,6 +1353,32 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .password-toggle { position: absolute; right: 2px; top: 50%; transform: translateY(-50%); display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 36px; border: none; border-radius: var(--r-sm); background: transparent; color: var(--c-text-muted); cursor: pointer; }
 .password-toggle:hover { background: var(--c-surface-3); color: var(--c-text); }
 .password-toggle[aria-pressed="true"] { color: var(--c-link); }
+/* Demo accounts on the login page (fake SSO only) */
+.auth-main { flex-direction: column; gap: var(--sp-5); }
+.auth-demo { width: 100%; max-width: 880px; display: flex; flex-direction: column; gap: var(--sp-4); padding: var(--sp-6); background: var(--c-surface); border: 1px dashed var(--c-border-strong); border-radius: var(--r-lg); }
+.auth-demo-head { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--sp-3); }
+.auth-demo-head .auth-desc { margin-top: var(--sp-1); }
+.auth-demo-head .status-badge { flex-shrink: 0; }
+.auth-demo-roles { display: flex; flex-wrap: wrap; gap: var(--sp-2); }
+.auth-demo-role { min-height: 36px; padding: 0 var(--sp-4); border: 1px solid var(--c-border); border-radius: 999px; background: var(--c-surface-2); color: var(--c-text-2); font: inherit; font-size: var(--fs-sm); font-weight: var(--fw-semibold); cursor: pointer; }
+.auth-demo-role:hover { border-color: var(--c-primary); color: var(--c-primary); }
+.auth-demo-role[aria-selected="true"] { background: var(--c-primary); border-color: var(--c-primary); color: var(--c-on-primary); }
+.auth-demo-role:focus-visible, .auth-demo-account:focus-visible { outline: 2px solid var(--c-focus); outline-offset: 2px; }
+.auth-demo-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: var(--sp-3); }
+.auth-demo-account { width: 100%; height: 100%; display: flex; align-items: center; gap: var(--sp-3); padding: var(--sp-3); text-align: left; background: var(--c-surface); border: 1px solid var(--c-border); border-radius: var(--r-md); color: var(--c-text); font: inherit; cursor: pointer; transition: border-color .15s, background .15s; }
+.auth-demo-account:hover:not(:disabled) { border-color: var(--c-primary); background: var(--c-sidebar-active); }
+.auth-demo-account:disabled { cursor: wait; opacity: .7; }
+.auth-demo-avatar { flex-shrink: 0; display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px; border-radius: 50%; background: var(--c-sidebar-active); color: var(--c-primary); }
+.auth-demo-info { min-width: 0; flex: 1; display: flex; flex-direction: column; gap: 2px; }
+.auth-demo-name { font-size: var(--fs-sm); font-weight: var(--fw-semibold); color: var(--c-heading); overflow-wrap: anywhere; }
+.auth-demo-meta { font-size: var(--fs-xs); color: var(--c-text-muted); overflow-wrap: anywhere; }
+.auth-demo-nip { font-size: var(--fs-xs); font-variant-numeric: tabular-nums; color: var(--c-text-faint); white-space: nowrap; }
+.auth-demo-go { flex-shrink: 0; display: inline-flex; color: var(--c-link); }
+.auth-demo-account:hover:not(:disabled) .auth-demo-go { transform: translateX(2px); }
+@media (max-width: 640px) {
+    .auth-demo { padding: var(--sp-4); }
+    .auth-demo-head { flex-direction: column; }
+}
 .auth-footer { padding: var(--sp-4); text-align: center; font-size: var(--fs-xs); color: var(--c-text-muted); border-top: 1px solid var(--c-border); }
 .auth-sso-card { width: 100%; max-width: 440px; }
 .auth-sso-card .card-body { display: flex; flex-direction: column; gap: var(--sp-3); }

@@ -8,7 +8,7 @@ import { authLocalEnabled } from '../config/env';
 import type { User } from '../generated/prisma/client';
 import { SsoDriverError, type SsoProvider } from '../sso/sso-provider';
 import { SsoService } from '../sso/sso.service';
-import { AuthService, type AuthUser } from './auth.service';
+import { AuthService, type AuthUser, type DemoAccount } from './auth.service';
 import { LoginDto } from './dto/login.dto';
 import { LoginThrottlerGuard } from './guards/login-throttler.guard';
 import { csrfToken, destroySession, sameSecret, startUserSession } from './session';
@@ -36,6 +36,13 @@ export class AuthController {
   @Get('config')
   config(): { localEnabled: boolean } {
     return { localEnabled: authLocalEnabled() };
+  }
+
+  /** Demo accounts for the login page; an empty list unless the fake SSO driver is active. */
+  @Public()
+  @Get('demo-accounts')
+  async demoAccounts(): Promise<{ accounts: DemoAccount[] }> {
+    return { accounts: await this.auth.demoAccounts() };
   }
 
   @Get('me')
