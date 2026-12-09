@@ -1,5 +1,7 @@
 import { Controller, Get, NotFoundException, Param } from '@nestjs/common';
+import type { Prisma } from '../generated/prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
+import { DEMO_NIPS } from '../sso/fake-directory';
 
 interface Anggota {
   id: number;
@@ -10,7 +12,15 @@ interface Anggota {
 }
 
 const FIELDS = { id: true, name: true, nip: true, jabatan: true, bidang: true } as const;
-const ANGGOTA = { role: 'tim_jf', isActive: true } as const;
+/**
+ * Active Tim JF users. The demo account "Admin Tim Kerja (PIC)" stays a Tim JF user (it signs in
+ * and gets notifications) but is not listed: the page shows the dummy team members only.
+ */
+const ANGGOTA = {
+  role: 'tim_jf',
+  isActive: true,
+  nip: { notIn: [...DEMO_NIPS] },
+} satisfies Prisma.UserWhereInput;
 
 /** Profiles of the team, for every role (FR-TK-1). */
 @Controller('tim-kerja')

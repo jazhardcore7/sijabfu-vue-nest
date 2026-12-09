@@ -107,6 +107,9 @@ const DEMO_PEOPLE: readonly FakePerson[] = [
   },
 ];
 
+/** NIPs of the ten demo people; Tim Kerja shows only the dummy team members. */
+export const DEMO_NIPS: readonly string[] = DEMO_PEOPLE.map((person) => person.nip);
+
 export const FAKE_DIRECTORY: readonly FakePerson[] = [
   ...DEMO_PEOPLE,
   ...DUMMY_ACCOUNTS.map((account, i) => ({
