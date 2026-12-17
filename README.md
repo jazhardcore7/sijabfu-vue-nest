@@ -37,7 +37,7 @@ Role disimpan di kolom `User.role` dan semua aturan akses diperiksa di server (g
 - **Admin Satker** bukan staf. Ia mengajukan usulan atas nama pegawai Daerah di provinsinya sendiri.
 - Tim JF membuka **Verifikasi** dari dashboard (kartu Perlu Perhatian) dan dari Monitoring, tanpa item menu. Di header, badge Tim JF bertuliskan "Admin JF".
 - Admin Satker (di header: "Admin Provinsi") melihat dashboard seluruh provinsinya dan laporan angka kredit pegawai provinsinya (hanya baca). Edit dan kirim ulang usulan tetap hanya untuk usulan yang ia ajukan sendiri.
-- Super Admin memakai dashboard yang sama dengan Tim JF, ditambah tombol "Tambah Admin Provinsi". Verifikasi dibuka dari dashboard dan Monitoring. Server juga mengizinkan Super Admin membuka Messenger dan review Pelaporan Angka Kredit, tanpa item menu.
+- Super Admin memakai dashboard yang sama dengan Tim JF, ditambah tombol "Tambah User". Verifikasi dibuka dari dashboard dan Monitoring. Server juga mengizinkan Super Admin membuka Messenger dan review Pelaporan Angka Kredit, tanpa item menu.
 - **Pimpinan** bukan staf dan hanya membaca: dashboard tanpa link ke Verifikasi, Monitoring tanpa aksi, Tabulasi dengan Ekspor CSV, dan halaman Regulasi.
 
 Semua halaman memakai satu layout dengan navbar, notifikasi, profil dengan tingkatan user, logout, dan tema dark/light. Menu chat menampilkan jumlah pesan belum dibaca.

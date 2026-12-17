@@ -224,11 +224,11 @@ const rentang = computed(() => {
         </dl>
         <RouterLink
           v-if="bolehTambah"
-          :to="{ name: 'admin.users', query: { tambah: 'admin_satker' } }"
+          :to="{ name: 'admin.users', query: { tambah: null } }"
           class="btn btn--primary btn--block tj-tambah"
-          data-action="tambah-admin-provinsi"
+          data-action="tambah-user"
         >
-          <AppIcon name="user-plus" /> Tambah Admin Provinsi
+          <AppIcon name="user-plus" /> Tambah User
         </RouterLink>
       </article>
     </div>

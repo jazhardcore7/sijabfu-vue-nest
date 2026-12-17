@@ -200,6 +200,20 @@ describe('Daftar User', () => {
     expect(router.currentRoute.value.query).toEqual({});
   });
 
+  it('?tambah without a role opens the "Tambah User" form', async () => {
+    const { wrapper, router } = await open('/admin/users?tambah', {
+      'GET /api/admin/users': () => list(),
+    });
+    const dialog = wrapper.get('dialog');
+    expect(dialog.attributes('open')).toBeDefined();
+    expect(dialog.text()).toContain('Tambah User');
+    expect(dialog.text()).not.toContain('Tambah Admin Provinsi');
+
+    dialog.element.dispatchEvent(new Event('close'));
+    await flushPromises();
+    expect(router.currentRoute.value.query).toEqual({});
+  });
+
   it('shows the role as a badge with the short names of the header', async () => {
     const { wrapper } = await open('/admin/users', {
       'GET /api/admin/users': () =>

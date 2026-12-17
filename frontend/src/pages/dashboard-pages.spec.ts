@@ -639,7 +639,7 @@ describe('Tim JF dashboard', () => {
       ['Admin JF', '20'],
       ['Pimpinan', '9'],
     ]);
-    expect(wrapper.text()).not.toContain('Tambah Admin Provinsi');
+    expect(wrapper.find('[data-action="tambah-user"]').exists()).toBe(false);
   });
 
   it('keeps the JF in the address and asks the server again; Reset Filter clears it', async () => {
@@ -677,21 +677,21 @@ describe('Tim JF dashboard', () => {
     }
     expect(wrapper.find('[data-section="pengguna"]').exists()).toBe(true);
   });
-  it('stage 3: gives Super Admin the same dashboard with "Tambah Admin Provinsi"', async () => {
+  it('stage 3: gives Super Admin the same dashboard with "Tambah User"', async () => {
     const { wrapper, router, calls } = await dashboard(ACTORS.super_admin, data());
     for (const section of ['ringkasan', 'tracking', 'perlu-perhatian', 'tren', 'pengguna']) {
       expect(wrapper.find(`[data-section="${section}"]`).exists()).toBe(true);
     }
     expect(wrapper.findAll('[data-action="buka"]')).toHaveLength(2);
     expect(wrapper.find('[data-action="lihat-semua"]').exists()).toBe(true);
-    const tambah = wrapper.get('[data-section="pengguna"] [data-action="tambah-admin-provinsi"]');
-    expect(tambah.text()).toBe('Tambah Admin Provinsi');
-    expect(tambah.attributes('href')).toBe('/admin/users?tambah=admin_satker');
+    const tambah = wrapper.get('[data-section="pengguna"] [data-action="tambah-user"]');
+    expect(tambah.text()).toBe('Tambah User');
+    expect(tambah.attributes('href')).toBe('/admin/users?tambah');
 
     await wrapper.get('#tj-jf').setValue('Statistisi');
     await flushPromises();
     expect(calls('GET')).toContain('/api/dashboard?jf=Statistisi');
-    expect(wrapper.find('[data-action="tambah-admin-provinsi"]').exists()).toBe(true);
+    expect(wrapper.find('[data-action="tambah-user"]').exists()).toBe(true);
 
     await click(wrapper, '[data-action="lihat-semua"]');
     expect(router.currentRoute.value.name).toBe('verifikasi.index');
@@ -703,7 +703,7 @@ describe('Tim JF dashboard', () => {
     expect(attn.findAll('li')).toHaveLength(2);
     expect(attn.find('[data-action="buka"]').exists()).toBe(false);
     expect(attn.find('[data-action="lihat-semua"]').exists()).toBe(false);
-    expect(wrapper.find('[data-action="tambah-admin-provinsi"]').exists()).toBe(false);
+    expect(wrapper.find('[data-action="tambah-user"]').exists()).toBe(false);
     expect(wrapper.get('[data-section="pengguna"] [data-role="pimpinan"]').text()).toBe(
       'Pimpinan9',
     );

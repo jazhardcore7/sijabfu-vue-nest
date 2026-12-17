@@ -34,7 +34,7 @@ const initials = (name: string) =>
     .join('')
     .toUpperCase();
 
-/** `?tambah=<role>` opens the form with that role, as "Tambah Admin Provinsi" on the dashboard. */
+/** `?tambah` opens the form, as "Tambah User" on the dashboard; `?tambah=<role>` picks that role. */
 const tambah = ref(false);
 const busy = ref(false);
 /** Counts the openings, so the form always starts empty. */
