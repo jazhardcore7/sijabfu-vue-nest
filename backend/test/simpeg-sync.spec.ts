@@ -56,7 +56,7 @@ describe('FR-PU-1 SIMPEG sync', () => {
       updatedAt: stored.updatedAt,
     });
 
-    const page = await agent.get('/api/pengajuan').expect(200);
+    const page = await agent.get('/api/pengajuan/baru').expect(200);
     expect(page.body).toMatchObject({
       identity: { name: 'Budi Pratama, S.Tr.Stat.' },
       form: { satuanKerja: 'BPS RI Pusat' },

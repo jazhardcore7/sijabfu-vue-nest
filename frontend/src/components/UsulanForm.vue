@@ -20,15 +20,16 @@ const props = defineProps<{
   trackerRoute: RouteLocationRaw;
   /** Shown above a proposal that someone else submitted. */
   readonlyNotice?: string;
-  previousSelesai?: boolean;
   /** Pegawai of a new proposal by an Admin Satker: the first save creates it (FR-SATKER-8). */
   createFor?: number;
+  /** A new proposal of the pegawai themselves: the first save creates it (FR-PU-6). */
+  createNew?: boolean;
   /** Message from the previous page, until the next action. */
   initialNotice?: Flash | null;
 }>();
 const emit = defineEmits<{
   sent: [message: string];
-  /** `createFor` is now a saved draft. `error` says why "Kirim" was refused after that. */
+  /** The new proposal is now a saved draft. `error` says why "Kirim" was refused after that. */
   created: [id: number, notice: { type: 'success' | 'error'; message: string }];
   /** The sync moved the pegawai out of the Admin's scope (FR-SATKER-10). */
   outOfScope: [message: string];
@@ -157,7 +158,7 @@ function submit(event: Event) {
   const button = (event as SubmitEvent).submitter as HTMLButtonElement | null;
   const aksi = button?.value === 'kirim' ? 'kirim' : 'simpan';
   return run(aksi, async () => {
-    if (props.createFor) return create(aksi);
+    if (props.createFor || props.createNew) return create(aksi);
     const { message } = await store(aksi);
     if (aksi === 'kirim') {
       emit('sent', message);
@@ -216,14 +217,6 @@ function sync() {
       </AppAlert>
     </div>
 
-    <AppAlert
-      v-if="previousSelesai"
-      type="info"
-      title="Usulan sebelumnya telah Selesai"
-      data-section="usulan-selesai"
-    >
-      Anda dapat mengajukan usulan baru melalui formulir di bawah ini.
-    </AppAlert>
     <AppAlert
       v-if="isPerbaikan"
       type="warning"

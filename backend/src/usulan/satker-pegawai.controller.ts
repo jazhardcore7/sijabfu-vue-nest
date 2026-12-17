@@ -1,12 +1,4 @@
-import {
-  Controller,
-  Get,
-  HttpCode,
-  Param,
-  Post,
-  Query,
-  UnprocessableEntityException,
-} from '@nestjs/common';
+import { Controller, Get, HttpCode, Param, Post, Query } from '@nestjs/common';
 import { CurrentUser, Roles } from '../common/decorators';
 import { PROVINSI, SATKER_LABELS, type SatkerTipe } from '../common/domain';
 import { pageMeta, type PageMeta } from '../common/pagination';
@@ -14,7 +6,7 @@ import type { Prisma, User } from '../generated/prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { SimpegService } from '../simpeg/simpeg.service';
 import { SatkerService, type SatkerFormView } from './satker.service';
-import { USULAN_AKTIF, UsulanFormService } from './usulan-form.service';
+import { UsulanFormService } from './usulan-form.service';
 import { searchText, type ListQuery } from './usulan-list.service';
 import { UsulanPolicy } from './usulan.policy';
 
@@ -27,8 +19,8 @@ interface PegawaiList {
     unitKerja: string | null;
     satkerLabel: string;
     satkerKode: string | null;
-    /** Has an active proposal, so cannot be picked. */
-    hasActive: boolean;
+    /** Proposals that are not selesai, drafts included. They do not stop a new one (FR-SATKER-9). */
+    activeCount: number;
   }[];
   meta: PageMeta;
   /** Province of the Admin; null when it is not filled in. */
@@ -78,7 +70,7 @@ export class SatkerPegawaiController {
           unitKerja: row.unitKerja,
           satkerLabel: SATKER_LABELS[row.satkerTipe as SatkerTipe],
           satkerKode: row.satkerKode,
-          hasActive: (await this.policy.activeFor(row.id)) !== null,
+          activeCount: await this.policy.activeCount(row.id),
         })),
       ),
       meta,
@@ -90,9 +82,6 @@ export class SatkerPegawaiController {
   @Get(':id')
   async show(@CurrentUser() admin: User, @Param('id') id: string): Promise<SatkerFormView> {
     const pegawai = await this.satker.pegawaiInScope(id, admin);
-    if (await this.policy.activeFor(pegawai.id)) {
-      throw new UnprocessableEntityException(USULAN_AKTIF);
-    }
     return {
       ...(await this.form.view(null, pegawai, admin)),
       id: null,

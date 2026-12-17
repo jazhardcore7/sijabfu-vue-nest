@@ -1,19 +1,39 @@
-import { Controller, Get } from '@nestjs/common';
+import { Controller, Get, Param } from '@nestjs/common';
 import { CurrentUser, Roles } from '../common/decorators';
+import { statusLabel, type StatusKey } from '../common/domain';
 import type { User } from '../generated/prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
-import { UsulanTrackerService, type TrackerDetail } from './usulan-tracker.service';
+import { notFound } from './satker.service';
+import { PROGRESS, UsulanTrackerService, type TrackerDetail } from './usulan-tracker.service';
 import { UsulanPolicy } from './usulan.policy';
 
-interface PelacakanView {
-  detail: TrackerDetail | null;
-  /** Show the way to Pengajuan in perbaikan: only for the submitter (FR-SATKER-13). */
-  canFix: boolean;
-  /** Why `detail` is null: own unsent draft, nothing yet but may submit, or cannot submit. */
-  empty: 'draft' | 'can_submit' | 'cannot_submit' | null;
+interface PelacakanList {
+  /** Every sent proposal of the pegawai, also those of an Admin Satker; newest sent first. */
+  data: {
+    id: number;
+    statusKey: StatusKey;
+    statusLabel: string;
+    progress: number;
+    jabatanFungsional: string;
+    jenisUsulan: string;
+    nomorSurat: string;
+    submittedAt: Date;
+    /** False when an Admin Satker submitted it. */
+    diajukanSendiri: boolean;
+  }[];
+  /** Unsent drafts of the pegawai's own. */
+  draf: number;
+  /** May start a new proposal (Pegawai Pusat). */
+  canSubmit: boolean;
 }
 
-/** Pelacakan Status of the pegawai: the latest submitted proposal (PRD 5.4). */
+interface PelacakanDetail {
+  detail: TrackerDetail;
+  /** Show the way to Pengajuan in perbaikan: only for the submitter (FR-SATKER-13). */
+  canFix: boolean;
+}
+
+/** Pelacakan Status of the pegawai: every sent proposal, each with its tracker (PRD 5.4). */
 @Roles('pegawai')
 @Controller('pelacakan')
 export class PelacakanController {
@@ -24,28 +44,45 @@ export class PelacakanController {
   ) {}
 
   @Get()
-  async show(@CurrentUser() user: User): Promise<PelacakanView> {
-    const canSubmit = (await this.policy.submitDenied(user)) === null;
-    const usulan = await this.prisma.usulan.findFirst({
+  async index(@CurrentUser() user: User): Promise<PelacakanList> {
+    const rows = await this.prisma.usulan.findMany({
       where: { userId: user.id, statusKey: { not: null } },
-      orderBy: { id: 'desc' },
-    });
-    if (usulan) {
-      return {
-        detail: await this.tracker.detail(usulan.id),
-        canFix: canSubmit && usulan.submittedById === user.id,
-        empty: null,
-      };
-    }
-
-    // A draft prepared by an Admin Satker stays hidden until it is sent
-    const ownDrafts = await this.prisma.usulan.count({
-      where: { userId: user.id, statusKey: null, submittedById: user.id },
+      orderBy: [{ submittedAt: 'desc' }, { id: 'desc' }],
     });
     return {
-      detail: null,
-      canFix: false,
-      empty: ownDrafts > 0 ? 'draft' : canSubmit ? 'can_submit' : 'cannot_submit',
+      data: rows.map((row) => {
+        const statusKey = row.statusKey as StatusKey;
+        return {
+          id: row.id,
+          statusKey,
+          statusLabel: statusLabel(statusKey),
+          progress: PROGRESS[statusKey],
+          jabatanFungsional: row.jabatanFungsional,
+          jenisUsulan: row.jenisUsulan,
+          nomorSurat: row.nomorSurat,
+          submittedAt: row.submittedAt ?? row.createdAt,
+          diajukanSendiri: row.submittedById === user.id,
+        };
+      }),
+      // A draft prepared by an Admin Satker stays hidden until it is sent
+      draf: await this.prisma.usulan.count({
+        where: { userId: user.id, statusKey: null, submittedById: user.id },
+      }),
+      canSubmit: this.policy.createDenied(user) === null,
+    };
+  }
+
+  @Get(':id')
+  async show(@CurrentUser() user: User, @Param('id') id: string): Promise<PelacakanDetail> {
+    const usulan = /^\d{1,9}$/.test(id)
+      ? await this.prisma.usulan.findFirst({
+          where: { id: Number(id), userId: user.id, statusKey: { not: null } },
+        })
+      : null;
+    if (!usulan) throw notFound();
+    return {
+      detail: await this.tracker.detail(usulan.id),
+      canFix: usulan.submittedById === user.id && (await this.policy.submitDenied(user)) === null,
     };
   }
 }

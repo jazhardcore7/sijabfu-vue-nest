@@ -13,10 +13,11 @@ import type { User, Usulan } from '../generated/prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import type { UsulanFormDto } from './dto/usulan-form.dto';
 import { UsulanStateMachine } from './usulan-state-machine';
-import { isEditable, UsulanPolicy } from './usulan.policy';
+import { BELUM_SELESAI, isEditable, UsulanPolicy } from './usulan.policy';
 
-/** FR-SATKER-9 */
-export const USULAN_AKTIF = 'Pegawai ini sudah memiliki usulan aktif.';
+/** FR-PU-6, FR-SATKER-9: many proposals at once, but not two open ones for the same JF and jenis. */
+export const USULAN_SAMA =
+  'Pegawai ini sudah memiliki usulan aktif untuk jabatan fungsional dan jenis usulan yang sama.';
 
 /** One upload slot per required document: `berkas[skp]` (FR-PU-3). */
 export const berkasUpload = new PdfUploadInterceptor(
@@ -159,13 +160,20 @@ export class UsulanFormService {
     try {
       result = await this.prisma.$transaction(async (tx) => {
         // Checked again here: another request may have changed it since it was loaded
-        const active = await this.policy.activeFor(pegawai.id, tx);
-        if (usulan === null && active) {
-          throw new UnprocessableEntityException(USULAN_AKTIF);
+        if (usulan) {
+          const current = await tx.usulan.findUnique({ where: { id: usulan.id } });
+          if (!current || !isEditable(current)) throw notEditable(pegawai, submitter);
         }
-        if (usulan && (active?.id !== usulan.id || !isEditable(active))) {
-          throw notEditable(pegawai, submitter);
-        }
+        const sama = await tx.usulan.count({
+          where: {
+            userId: pegawai.id,
+            jabatanFungsional: dto.jabatanFungsional,
+            jenisUsulan: dto.jenisUsulan,
+            ...BELUM_SELESAI,
+            ...(usulan ? { id: { not: usulan.id } } : {}),
+          },
+        });
+        if (sama > 0) throw new UnprocessableEntityException(USULAN_SAMA);
 
         const saved = usulan
           ? await tx.usulan.update({ where: { id: usulan.id }, data })

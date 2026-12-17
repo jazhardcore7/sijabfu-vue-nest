@@ -216,16 +216,13 @@ describe('UsulanStateMachine (PRD 4)', () => {
     });
 
     it.each(STATUSES.filter((s) => s !== 'selesai'))(
-      'from selesai gets 422 when a newer proposal is active (%s)',
+      // A pegawai may have many proposals at once (FR-PU-6), so this is no longer refused
+      'from selesai is allowed although a newer proposal is active (%s)',
       async (newer) => {
         const usulan = await createUsulan(app, pegawai, 'selesai');
         await createUsulan(app, pegawai, newer, { submittedById: users.admin_satker.id });
-        await expectRefused(
-          usulan,
-          422,
-          () => machine.rollback(usulan, superAdmin, 'ditetapkan', 'Alasan'),
-          'Pegawai ini sudah memiliki usulan aktif.',
-        );
+        const result = await machine.rollback(usulan, superAdmin, 'ditetapkan', 'Alasan');
+        expect(result.statusKey).toBe('ditetapkan');
       },
     );
 

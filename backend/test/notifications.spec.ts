@@ -155,27 +155,27 @@ describe('Notifications', () => {
         [
           'Usulan perlu perbaikan (TMS)',
           'Berkas usulan Anda dinyatakan TMS. Silakan perbaiki dan kirim ulang. Catatan: Perbaiki SKP',
-          '/pengajuan',
+          `/pengajuan/${usulan.id}`,
         ],
         [
           'Usulan disetujui (MS)',
           'Berkas usulan Anda dinyatakan Memenuhi Syarat.',
-          '/pelacakan-status',
+          `/pelacakan-status/${usulan.id}`,
         ],
         [
           'Surat usulan telah terbit',
           'Surat usulan UKOM Anda dapat diunduh di Pelacakan Status.',
-          '/pelacakan-status',
+          `/pelacakan-status/${usulan.id}`,
         ],
         [
           'Sertifikat UKOM telah diunggah',
           'Sertifikat UKOM Anda dapat diunduh di Pelacakan Status.',
-          '/pelacakan-status',
+          `/pelacakan-status/${usulan.id}`,
         ],
         [
           'Status usulan diubah',
           'Status usulan Anda dikembalikan ke Ditetapkan. Catatan: Sertifikat salah',
-          '/pelacakan-status',
+          `/pelacakan-status/${usulan.id}`,
         ],
       ]);
     });
@@ -197,12 +197,12 @@ describe('Notifications', () => {
       expect(await last(daerah)).toEqual([
         'Usulan perlu perbaikan (TMS)',
         'Berkas usulan Anda dinyatakan TMS. Admin Satuan Kerja akan memperbaiki dan mengirim ulang. Catatan: Perbaiki SKP',
-        '/pelacakan-status',
+        `/pelacakan-status/${usulan.id}`,
       ]);
       // Each link opens for its recipient
       const [adminAgent, daerahAgent] = [await signedIn(app, admin), await signedIn(app, daerah)];
       await adminAgent.get(`/api/satker/usulan/${usulan.id}`).expect(200);
-      await daerahAgent.get('/api/pelacakan').expect(200);
+      await daerahAgent.get(`/api/pelacakan/${usulan.id}`).expect(200);
 
       usulan = await machine.resubmit(usulan, admin);
       usulan = await machine.decide(usulan, timJf, 'ms');
@@ -237,9 +237,10 @@ describe('Notifications', () => {
       expect(first.pesan).toBe(
         'Status usulan Anda dikembalikan ke Perbaikan. Catatan: Berkas salah',
       );
-      expect(first.url).toBe('/pengajuan');
+      // Straight to the proposal: a pegawai may have many
+      expect(first.url).toBe(`/pengajuan/${own.id}`);
       expect((await of(admin))[0].url).toBe(`/satker/pengajuan/${byAdmin.id}`);
-      expect((await of(daerah))[0].url).toBe('/pelacakan-status');
+      expect((await of(daerah))[0].url).toBe(`/pelacakan-status/${byAdmin.id}`);
     });
   });
 

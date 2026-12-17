@@ -158,18 +158,8 @@ export class UsulanStateMachine {
       event: 'rollback',
       from,
       to,
+      // A pegawai may have many proposals at once (FR-PU-6), so reopening a selesai one is allowed
       catatan: note,
-      require: async (tx) => {
-        if (from !== 'selesai') return;
-        // One active proposal per pegawai (FR-PU-6): reopening this one would make two
-        const latest = await tx.usulan.findFirst({
-          where: { userId: usulan.userId },
-          orderBy: { id: 'desc' },
-        });
-        if (latest && latest.id !== usulan.id && latest.statusKey !== 'selesai') {
-          throw notAllowed(from, to, 'Pegawai ini sudah memiliki usulan aktif.');
-        }
-      },
     });
   }
 

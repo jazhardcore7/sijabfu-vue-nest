@@ -127,6 +127,7 @@ describe('FR-NOT-1 bell', () => {
 
 describe('FR-DASH-3 pegawai dashboard', () => {
   const usulan: PegawaiDashboardData['usulan'] = {
+    id: 11,
     statusKey: 'verifikasi',
     statusLabel: 'Verifikasi',
     hasilVerifikasi: 'tms',
@@ -145,6 +146,7 @@ describe('FR-DASH-3 pegawai dashboard', () => {
     type: 'pegawai',
     identitas: { jabatan: 'Statistisi Ahli Pertama', unitKerja: 'BPS RI Pusat' },
     usulan,
+    usulanAktif: 1,
     aktivitas: [
       {
         id: 3,
@@ -217,7 +219,19 @@ describe('FR-DASH-3 pegawai dashboard', () => {
     expect(wrapper.get('[data-section="angka-kredit"]').text()).toContain(
       'Belum disinkronkan dari Harmonis.',
     );
+    expect(wrapper.find('[data-section="usulan-aktif"]').exists()).toBe(false);
     await click(wrapper, '[data-section="posisi-usulan"] .pd-link');
+    expect(router.currentRoute.value.fullPath).toBe('/pelacakan-status/11');
+  });
+
+  it('FR-PU-6 says how many proposals are open, with a link to all of them', async () => {
+    const { wrapper, router } = await dashboard(ACTORS.pegawai_pusat, data({ usulanAktif: 3 }), {
+      'GET /api/pelacakan': () => ({ body: { data: [], draf: 0, canSubmit: true } }),
+    });
+    expect(wrapper.get('[data-section="usulan-aktif"]').text()).toContain(
+      'Usulan terbaru dari 3 usulan aktif',
+    );
+    await click(wrapper, '[data-action="lihat-semua"]');
     expect(router.currentRoute.value.name).toBe('pelacakan-status');
   });
 

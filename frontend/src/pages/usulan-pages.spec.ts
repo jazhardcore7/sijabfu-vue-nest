@@ -1,6 +1,13 @@
 import { enableAutoUnmount, flushPromises, type VueWrapper } from '@vue/test-utils';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { PelacakanData, PengajuanData, StatusKey, TrackerData } from '../api/usulan';
+import type {
+  PelacakanData,
+  PelacakanListData,
+  PengajuanData,
+  PengajuanListData,
+  StatusKey,
+  TrackerData,
+} from '../api/usulan';
 import { formatDateTime } from '../layouts/datetime';
 import { ACTORS, fakeApi, openApp, type FakeResponse } from '../test/app';
 
@@ -29,6 +36,8 @@ function pengajuan(
     jenisUsulan: 'Inpassing',
   };
   return {
+    // An existing proposal has the id 9; 'none' is the form of a new one
+    id: statusKey === 'none' ? null : 9,
     usulan: statusKey === 'none' ? null : usulan,
     form: { ...VALUES },
     identity: { name: 'Budi', nip: '123', email: 'budi@example.test', jabatan: null },
@@ -40,20 +49,49 @@ function pengajuan(
     jenisUsulanList: ['Inpassing'],
     maxMb: 5,
     submittedByOther: false,
-    previousSelesai: false,
     ...data,
   };
 }
 
-describe('Pengajuan page', () => {
-  /** `handlers` by path below /api/pengajuan; the data is read at each load. */
+const tracker = (statusKey: StatusKey, data: Partial<TrackerData> = {}): TrackerData => ({
+  usulan: {
+    ...VALUES,
+    id: 5,
+    statusKey,
+    statusLabel: 'Label status',
+    hasilVerifikasi: null,
+    catatan: 'Catatan <i>tim</i>',
+    namaLengkap: 'Budi',
+    nip: '123',
+    email: 'budi@example.test',
+    submittedAt: '2026-12-02T20:00:00.000Z',
+    diajukanOleh: 'Mandiri',
+  },
+  progress: 50,
+  stages: [
+    { key: 'verifikasi', label: 'Verifikasi (Perbaikan)', desc: '', state: 'done' },
+    { key: 'disetujui', label: 'Disetujui (MS/TMS)', desc: '', state: 'active' },
+  ],
+  flaggedBerkas: [],
+  surat: null,
+  sertifikat: null,
+  logs: [],
+  ...data,
+});
+
+describe('Pengajuan form', () => {
+  /**
+   * `handlers` by path below /api/pengajuan; the data is read at each load. The form of a new
+   * proposal opens at /pengajuan/baru, an existing one (id 9) at /pengajuan/9.
+   */
   async function open(
     data: () => PengajuanData,
     handlers: Record<string, () => FakeResponse> = {},
   ) {
     const fetchMock = fakeApi(() => ACTORS.pegawai_pusat, {
-      'GET /api/pengajuan': () => ({ body: data() }),
-      'GET /api/pelacakan': () => ({ body: { detail: null, canFix: false, empty: 'draft' } }),
+      'GET /api/pengajuan/baru': () => ({ body: data() }),
+      'GET /api/pengajuan/9': () => ({ body: data() }),
+      'GET /api/pelacakan/9': () => ({ body: { detail: tracker('verifikasi'), canFix: false } }),
       ...Object.fromEntries(
         Object.entries(handlers).map(([path, handler]) => [`POST /api/pengajuan${path}`, handler]),
       ),
@@ -62,7 +100,7 @@ describe('Pengajuan page', () => {
       fetchMock.mock.calls
         .filter(([, init]) => init?.method === 'POST')
         .map(([url, init]) => ({ url, body: init?.body }));
-    return { ...(await openApp('/pengajuan')), posts };
+    return { ...(await openApp(data().id ? '/pengajuan/9' : '/pengajuan/baru')), posts };
   }
   async function click(wrapper: VueWrapper, action: string) {
     await wrapper.get(`[data-action="${action}"]`).trigger('click');
@@ -92,13 +130,14 @@ describe('Pengajuan page', () => {
     ]);
   });
 
-  it('FR-PU-4 "Simpan" sends the data and chosen files once, then shows the saved state', async () => {
+  it('FR-PU-4 "Simpan" creates the proposal once, then edits it by its id', async () => {
     let data = pengajuan('none');
-    const { wrapper, posts } = await open(() => data, {
+    const { wrapper, router, posts } = await open(() => data, {
       '': () => {
         data = pengajuan(null, { form: { ...VALUES, nomorSurat: '002' } });
-        return { body: { message: 'Tersimpan' } };
+        return { body: { id: 9, message: 'Tersimpan' } };
       },
+      '/9': () => ({ body: { id: 9, message: 'Tersimpan lagi' } }),
     });
     await wrapper.get('#nomorSurat').setValue('002');
     await choose(wrapper, 'dupak');
@@ -115,33 +154,39 @@ describe('Pengajuan page', () => {
     });
     expect((body.get('berkas[dupak]') as File).name).toBe('dupak.pdf');
     expect(body.has('berkas[skp]')).toBe(false);
+    expect(router.currentRoute.value.fullPath).toBe('/pengajuan/9');
     expect(wrapper.get('.alert--success').text()).toBe('Tersimpan');
 
-    // The file is saved, so it is not sent again
+    // The file is saved, so it is not sent again; the proposal is now saved by its id
     await click(wrapper, 'simpan');
+    expect(posts()[1].url).toBe('/api/pengajuan/9');
     expect((posts()[1].body as FormData).has('berkas[dupak]')).toBe(false);
   });
 
-  it('FR-PU-4 "Kirim Usulan" opens the tracker with the message', async () => {
+  it('FR-PU-4 "Kirim Usulan" opens the tracker of this proposal with the message', async () => {
     const { wrapper, router, posts } = await open(() => pengajuan(null), {
-      '': () => ({ body: { message: 'Terkirim' } }),
+      '/9': () => ({ body: { id: 9, message: 'Terkirim' } }),
     });
     await click(wrapper, 'kirim-usulan');
+    expect(posts()[0].url).toBe('/api/pengajuan/9');
     expect((posts()[0].body as FormData).get('aksi')).toBe('kirim');
-    expect(router.currentRoute.value.name).toBe('pelacakan-status');
+    expect(router.currentRoute.value.fullPath).toBe('/pelacakan-status/9');
     expect(wrapper.get('.alert--success').text()).toBe('Terkirim');
   });
 
   it('FR-PU-4 shows what is missing, with the files that were saved meanwhile', async () => {
     let data = pengajuan('none', { berkas: [{ key: 'skp', label: 'SKP', file: null }] });
-    const { wrapper } = await open(() => data, {
+    const { wrapper, router } = await open(() => data, {
+      // A new proposal is saved first, then sent
       '': () => {
         data = pengajuan(null);
-        return { status: 422, body: { message: 'Berkas yang belum diunggah: DUPAK.' } };
+        return { body: { id: 9, message: 'Tersimpan' } };
       },
+      '/9': () => ({ status: 422, body: { message: 'Berkas yang belum diunggah: DUPAK.' } }),
     });
     expect(wrapper.text()).not.toContain('skp.pdf');
     await click(wrapper, 'kirim-usulan');
+    expect(router.currentRoute.value.fullPath).toBe('/pengajuan/9');
     expect(wrapper.get('.alert--error').text()).toBe('Berkas yang belum diunggah: DUPAK.');
     expect(wrapper.text()).toContain('skp.pdf');
   });
@@ -178,8 +223,8 @@ describe('Pengajuan page', () => {
       () =>
         pengajuan('perbaikan', { usulan, berkas: [{ key: 'skp', label: 'SKP', file: flagged }] }),
       {
-        '': () => ({ body: { message: 'Tersimpan' } }),
-        '/kirim-ulang': () => ({ body: { message: 'Terkirim ulang' } }),
+        '/9': () => ({ body: { id: 9, message: 'Tersimpan' } }),
+        '/9/kirim-ulang': () => ({ body: { message: 'Terkirim ulang' } }),
       },
     );
     // Shown as text, not as HTML
@@ -189,17 +234,20 @@ describe('Pengajuan page', () => {
 
     await wrapper.get('#halSurat').setValue('Diperbaiki');
     await click(wrapper, 'kirim-ulang');
-    expect(posts().map(({ url }) => url)).toEqual(['/api/pengajuan', '/api/pengajuan/kirim-ulang']);
+    expect(posts().map(({ url }) => url)).toEqual([
+      '/api/pengajuan/9',
+      '/api/pengajuan/9/kirim-ulang',
+    ]);
     expect((posts()[0].body as FormData).get('halSurat')).toBe('Diperbaiki');
-    expect(router.currentRoute.value.name).toBe('pelacakan-status');
+    expect(router.currentRoute.value.fullPath).toBe('/pelacakan-status/9');
   });
 
   it('FR-PU-5 "Kirim Ulang" without changes only resends', async () => {
     const { wrapper, posts } = await open(() => pengajuan('perbaikan'), {
-      '/kirim-ulang': () => ({ body: { message: 'Terkirim ulang' } }),
+      '/9/kirim-ulang': () => ({ body: { message: 'Terkirim ulang' } }),
     });
     await click(wrapper, 'kirim-ulang');
-    expect(posts().map(({ url }) => url)).toEqual(['/api/pengajuan/kirim-ulang']);
+    expect(posts().map(({ url }) => url)).toEqual(['/api/pengajuan/9/kirim-ulang']);
   });
 
   it('FR-PU-5 is read-only in the other states, with the files', async () => {
@@ -210,18 +258,14 @@ describe('Pengajuan page', () => {
     expect(wrapper.findAll('[data-section="berkas-readonly"] a')).toHaveLength(2);
   });
 
-  it('FR-PU-6 says who submitted it, and that a new one may start after selesai', async () => {
-    const other = await open(() =>
-      pengajuan(null, { form: null, berkas: null, submittedByOther: true }),
+  it('FR-PU-6 says who submitted it', async () => {
+    const { wrapper } = await open(() =>
+      pengajuan('perbaikan', { form: null, submittedByOther: true }),
     );
-    expect(other.wrapper.get('[data-section="diajukan-admin"]').text()).toContain(
+    expect(wrapper.get('[data-section="diajukan-admin"]').text()).toContain(
       'Usulan ini diajukan oleh Admin Satuan Kerja Provinsi.',
     );
-    expect(other.wrapper.find('.slot-list').exists()).toBe(false);
-    other.wrapper.unmount();
-
-    const next = await open(() => pengajuan('none', { previousSelesai: true }));
-    expect(next.wrapper.find('[data-section="usulan-selesai"]').exists()).toBe(true);
+    expect(wrapper.find('#formPengajuan').exists()).toBe(false);
   });
 
   it('FR-PU-1 sync updates identity and Satuan Kerja and keeps other input', async () => {
@@ -250,10 +294,10 @@ describe('Pengajuan page', () => {
   it('shows an error with a way to try again', async () => {
     let fail = true;
     fakeApi(() => ACTORS.pegawai_pusat, {
-      'GET /api/pengajuan': () =>
+      'GET /api/pengajuan/baru': () =>
         fail ? { status: 500, body: { message: 'Rusak' } } : { body: pengajuan('none') },
     });
-    const { wrapper } = await openApp('/pengajuan');
+    const { wrapper } = await openApp('/pengajuan/baru');
     expect(wrapper.get('.alert--error').text()).toContain('Rusak');
     fail = false;
     await click(wrapper, 'retry');
@@ -270,7 +314,7 @@ describe('Pengajuan page', () => {
 
     let allowed = true;
     fakeApi(() => ACTORS.pegawai_pusat, {
-      'GET /api/pengajuan': () =>
+      'GET /api/pengajuan/baru': () =>
         allowed
           ? { body: pengajuan('none') }
           : { status: 403, body: { message: 'Kini pegawai daerah' } },
@@ -279,42 +323,78 @@ describe('Pengajuan page', () => {
         return { body: { ok: true, message: 'Sinkron', unitKerja: null } };
       },
     });
-    const { wrapper, router } = await openApp('/pengajuan');
+    const { wrapper, router } = await openApp('/pengajuan/baru');
     await click(wrapper, 'sinkron-simpeg');
     expect(router.currentRoute.value.path).toBe('/403');
     expect(wrapper.get('.empty-state-text').text()).toBe('Kini pegawai daerah');
   });
 });
 
-describe('Pelacakan page', () => {
-  const tracker = (statusKey: StatusKey, data: Partial<TrackerData> = {}): TrackerData => ({
-    usulan: {
-      ...VALUES,
-      id: 5,
-      statusKey,
-      statusLabel: 'Label status',
-      hasilVerifikasi: null,
-      catatan: 'Catatan <i>tim</i>',
-      namaLengkap: 'Budi',
-      nip: '123',
-      email: 'budi@example.test',
-      submittedAt: '2026-12-02T20:00:00.000Z',
-      diajukanOleh: 'Mandiri',
-    },
-    progress: 50,
-    stages: [
-      { key: 'verifikasi', label: 'Verifikasi (Perbaikan)', desc: '', state: 'done' },
-      { key: 'disetujui', label: 'Disetujui (MS/TMS)', desc: '', state: 'active' },
-    ],
-    flaggedBerkas: [],
-    surat: null,
-    sertifikat: null,
-    logs: [],
+describe('Pengajuan list', () => {
+  const item = (id: number, data: Partial<PengajuanListData['data'][number]> = {}) => ({
+    id,
+    statusKey: 'verifikasi' as StatusKey | null,
+    statusLabel: 'Verifikasi',
+    jabatanFungsional: 'Statistisi',
+    jenisUsulan: 'Inpassing',
+    nomorSurat: `00${id}/TEST`,
+    updatedAt: '2026-12-02T20:00:00.000Z',
+    editable: false,
+    submittedByOther: false,
     ...data,
   });
+
+  it('FR-PU-6 lists the own proposals with a way to start a new one', async () => {
+    fakeApi(() => ACTORS.pegawai_pusat, {
+      'GET /api/pengajuan': () => ({
+        body: {
+          data: [
+            item(3, { statusKey: null, statusLabel: 'Draf', editable: true }),
+            item(2, { submittedByOther: true, jenisUsulan: 'Konsultasi JF' }),
+          ],
+          canCreate: true,
+        } satisfies PengajuanListData,
+      }),
+      'GET /api/pengajuan/baru': () => ({ body: pengajuan('none') }),
+    });
+    const { wrapper, router } = await openApp('/pengajuan');
+    const rows = wrapper.findAll('[data-usulan]');
+    expect(rows.map((tr) => tr.attributes('data-usulan'))).toEqual(['3', '2']);
+    expect(rows[0].get('[data-action="lengkapi"]').attributes('href')).toBe('/pengajuan/3');
+    expect(rows[1].get('[data-action="lihat"]').attributes('href')).toBe('/pengajuan/2');
+    expect(rows[1].text()).toContain('Diajukan oleh Admin Satuan Kerja');
+
+    await wrapper.get('[data-action="usulan-baru"]').trigger('click');
+    await flushPromises();
+    expect(router.currentRoute.value.fullPath).toBe('/pengajuan/baru');
+    expect(wrapper.find('#formPengajuan').exists()).toBe(true);
+  });
+
+  it('FR-SATKER-6 hides "Ajukan Usulan Baru" when the pegawai may only finish their own', async () => {
+    fakeApi(() => ACTORS.pegawai_pusat, {
+      'GET /api/pengajuan': () => ({
+        body: { data: [item(4, { statusKey: 'perbaikan', editable: true })], canCreate: false },
+      }),
+    });
+    const { wrapper } = await openApp('/pengajuan');
+    expect(wrapper.find('[data-action="usulan-baru"]').exists()).toBe(false);
+    expect(wrapper.find('[data-action="lengkapi"]').exists()).toBe(true);
+  });
+
+  it('FR-PU-6 says when there is no proposal yet', async () => {
+    fakeApi(() => ACTORS.pegawai_pusat, {
+      'GET /api/pengajuan': () => ({ body: { data: [], canCreate: true } }),
+    });
+    const { wrapper } = await openApp('/pengajuan');
+    expect(wrapper.get('[data-section="belum-ada-usulan"]').text()).toContain('Belum ada usulan');
+  });
+});
+
+describe('Pelacakan page', () => {
+  /** The tracker of proposal 5. */
   async function open(data: PelacakanData) {
-    fakeApi(() => ACTORS.pegawai_pusat, { 'GET /api/pelacakan': () => ({ body: data }) });
-    return (await openApp('/pelacakan-status')).wrapper;
+    fakeApi(() => ACTORS.pegawai_pusat, { 'GET /api/pelacakan/5': () => ({ body: data }) });
+    return (await openApp('/pelacakan-status/5')).wrapper;
   }
 
   it('FR-PS-1 shows tracker, progress and timeline in Jakarta time', async () => {
@@ -326,7 +406,6 @@ describe('Pelacakan page', () => {
         ],
       }),
       canFix: true,
-      empty: null,
     });
     expect(wrapper.text()).toContain('Dikirim: 03 Des 2026');
     expect(wrapper.get('[role="progressbar"]').attributes('aria-valuenow')).toBe('50');
@@ -351,13 +430,13 @@ describe('Pelacakan page', () => {
         flaggedBerkas: [{ label: 'DUPAK', catatan: 'Kedaluwarsa' }],
       });
       detail.usulan.hasilVerifikasi = 'tms';
-      const wrapper = await open({ detail, canFix, empty: null });
+      const wrapper = await open({ detail, canFix });
       const banner = wrapper.get('[data-section="perbaikan-banner"]');
       expect(banner.text()).toContain('Catatan <i>tim</i>');
       expect(banner.get('li').text()).toBe('DUPAK: Kedaluwarsa');
       expect(wrapper.get('[data-hasil="tms"]').text()).toBe('Hasil Verifikasi: TMS');
       expect(banner.find('[data-action="perbaiki"]').exists()).toBe(canFix);
-      expect(wrapper.find('main a[href="/pengajuan"]').exists()).toBe(canFix);
+      expect(wrapper.find('main a[href="/pengajuan/5"]').exists()).toBe(canFix);
     },
   );
 
@@ -368,7 +447,6 @@ describe('Pelacakan page', () => {
         sertifikat: { uploaded: true, hasilUkom: 'Kompeten' },
       }),
       canFix: false,
-      empty: null,
     });
     const hrefs = ['surat', 'sertifikat'].flatMap((type) =>
       ['preview', 'download'].map((mode) =>
@@ -388,21 +466,67 @@ describe('Pelacakan page', () => {
     const wrapper = await open({
       detail: tracker('ditetapkan', { surat: { uploaded: false } }),
       canFix: false,
-      empty: null,
     });
     expect(wrapper.get('[data-section="surat-usulan"]').text()).toContain('Dokumen belum diunggah');
     expect(wrapper.find('[data-action="download-surat"]').exists()).toBe(false);
   });
 
+  /** The list of sent proposals. */
+  async function openList(data: PelacakanListData, actor = ACTORS.pegawai_pusat) {
+    fakeApi(() => actor, {
+      'GET /api/pelacakan': () => ({ body: data }),
+      'GET /api/pelacakan/5': () => ({ body: { detail: tracker('verifikasi'), canFix: false } }),
+    });
+    return openApp('/pelacakan-status');
+  }
+  const row = (id: number, data: Partial<PelacakanListData['data'][number]> = {}) => ({
+    id,
+    statusKey: 'verifikasi' as const,
+    statusLabel: 'Verifikasi',
+    progress: 0,
+    jabatanFungsional: 'Statistisi',
+    jenisUsulan: 'Inpassing',
+    nomorSurat: `00${id}/TEST`,
+    submittedAt: '2026-12-02T20:00:00.000Z',
+    diajukanSendiri: true,
+    ...data,
+  });
+
+  it('FR-PU-6 lists every sent proposal, each opening its tracker', async () => {
+    const { wrapper, router } = await openList({
+      data: [
+        row(5),
+        row(4, {
+          statusKey: 'selesai',
+          statusLabel: 'Selesai',
+          progress: 100,
+          diajukanSendiri: false,
+        }),
+      ],
+      draf: 1,
+      canSubmit: true,
+    });
+    const rows = wrapper.findAll('[data-usulan]');
+    expect(rows.map((tr) => tr.attributes('data-usulan'))).toEqual(['5', '4']);
+    expect(rows[1].text()).toContain('100% selesai');
+    expect(rows[1].text()).toContain('Diajukan oleh Admin Satuan Kerja');
+    expect(wrapper.get('[data-section="draf"]').text()).toContain('1 draf usulan');
+    expect(rows[0].get('[data-action="lihat"]').attributes('href')).toBe('/pelacakan-status/5');
+
+    await rows[0].get('[data-action="lihat"]').trigger('click');
+    await flushPromises();
+    expect(router.currentRoute.value.name).toBe('pelacakan-status.show');
+  });
+
   it.each([
-    ['draft', 'Usulan Belum Dikirim', true],
-    ['can_submit', 'Silakan lakukan Pengajuan Usulan terlebih dahulu.', true],
-    ['cannot_submit', 'Belum ada usulan yang diajukan Admin Satuan Kerja untuk Anda.', false],
-  ] as const)('PRD 5.4 empty state %s', async (empty, text, link) => {
-    const wrapper = await open({ detail: null, canFix: false, empty });
-    const card = wrapper.get('[data-empty]');
+    [true, 'Silakan lakukan Pengajuan Usulan terlebih dahulu.'],
+    [false, 'Belum ada usulan yang diajukan Admin Satuan Kerja untuk Anda.'],
+  ] as const)('PRD 5.4 empty state when canSubmit is %s', async (canSubmit, text) => {
+    const { wrapper } = await openList({ data: [], draf: 0, canSubmit });
+    const card = wrapper.get('[data-section="pelacakan-pegawai"]');
     expect(card.text().replace(/\s+/g, ' ')).toContain(text);
-    expect(card.find('a[href="/pengajuan"]').exists()).toBe(link);
+    expect(card.find('a[href="/pengajuan"]').exists()).toBe(canSubmit);
+    expect(wrapper.find('[data-section="draf"]').exists()).toBe(false);
   });
 
   it('shows dates in Asia/Jakarta', () => {

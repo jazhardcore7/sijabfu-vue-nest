@@ -38,7 +38,9 @@ const berkas = (keys: string[]): Record<string, TestFile> =>
   Object.fromEntries(keys.map((key) => [`berkas[${key}]`, { name: `${key}.pdf` }]));
 const pdfOf = (size: number) => Buffer.concat([Buffer.from('%PDF-'), Buffer.alloc(size - 5)]);
 
-type PengajuanView = UsulanFormView & { submittedByOther: boolean; previousSelesai: boolean };
+type PengajuanView = UsulanFormView & { id: number | null; submittedByOther: boolean };
+const SAMA =
+  'Pegawai ini sudah memiliki usulan aktif untuk jabatan fungsional dan jenis usulan yang sama.';
 
 describe('Pengajuan Usulan (PRD 5.3)', () => {
   let app: TestApp;
@@ -59,8 +61,10 @@ describe('Pengajuan Usulan (PRD 5.3)', () => {
   });
   afterEach(() => jest.restoreAllMocks());
 
-  const view = async (as = agent) =>
-    (await as.get('/api/pengajuan').expect(200)).body as PengajuanView;
+  /** The form of one proposal, or the empty one of a new proposal. */
+  const view = async (id?: number, as = agent) =>
+    (await as.get(`/api/pengajuan/${id ?? 'baru'}`).expect(200)).body as PengajuanView;
+  const url = (id: number) => `/api/pengajuan/${id}`;
   const usulanOf = (user = pegawai) =>
     prisma.usulan.findFirstOrThrow({
       where: { userId: user.id },
@@ -72,13 +76,13 @@ describe('Pengajuan Usulan (PRD 5.3)', () => {
   it('FR-PU-2 offers the fixed lists and prefills satuan kerja from unit kerja', async () => {
     expect([JABATAN_FUNGSIONAL.length, JENIS_USULAN.length]).toEqual([33, 4]);
     expect(await view()).toMatchObject({
+      id: null,
       usulan: null,
       form: { satuanKerja: 'BPS RI Pusat', nomorSurat: '' },
       identity: { name: pegawai.name, nip: pegawai.nip, email: pegawai.email },
       jabatanFungsionalList: JABATAN_FUNGSIONAL,
       jenisUsulanList: JENIS_USULAN,
       submittedByOther: false,
-      previousSelesai: false,
     });
   });
 
@@ -93,7 +97,7 @@ describe('Pengajuan Usulan (PRD 5.3)', () => {
     });
     expect([response.status, response.body]).toEqual([
       200,
-      { message: 'Data dan berkas usulan berhasil disimpan.' },
+      { id: (await usulanOf()).id, message: 'Data dan berkas usulan berhasil disimpan.' },
     ]);
     expect(await usulanOf()).toMatchObject({
       namaLengkap: pegawai.name,
@@ -218,7 +222,7 @@ describe('Pengajuan Usulan (PRD 5.3)', () => {
     });
     const before = (await usulanOf()).berkas;
 
-    const response = await postForm(agent, '/api/pengajuan', DATA, berkas(['skp']));
+    const response = await postForm(agent, url(id), DATA, berkas(['skp']));
     expect(response.status).toBe(200);
 
     const after = (await usulanOf()).berkas;
@@ -235,7 +239,7 @@ describe('Pengajuan Usulan (PRD 5.3)', () => {
   });
 
   it('FR-PU-3 removes new files and keeps the old ones when the save fails', async () => {
-    await createUsulanWithFiles(app, pegawai, null);
+    const { id } = await createUsulanWithFiles(app, pegawai, null);
     const files = storedFiles();
     const rows = (await usulanOf()).berkas;
 
@@ -253,7 +257,7 @@ describe('Pengajuan Usulan (PRD 5.3)', () => {
       return written;
     });
 
-    const response = await postForm(agent, '/api/pengajuan', DATA, berkas(['skp', 'dupak']));
+    const response = await postForm(agent, url(id), DATA, berkas(['skp', 'dupak']));
     expect([response.status, response.body]).toEqual([
       422,
       { message: 'Usulan Anda sedang diproses dan tidak dapat diubah.' },
@@ -265,7 +269,7 @@ describe('Pengajuan Usulan (PRD 5.3)', () => {
   });
 
   it('FR-PU-3 deletes replaced files only after the commit', async () => {
-    await createUsulanWithFiles(app, pegawai, null);
+    const { id } = await createUsulanWithFiles(app, pegawai, null);
     const old = (await usulanOf()).berkas.find((row) => row.jenisPersyaratan === 'skp')!;
     const storage = app.get(FileStorage);
     const remove = storage.remove.bind(storage);
@@ -276,7 +280,7 @@ describe('Pengajuan Usulan (PRD 5.3)', () => {
       await remove(paths);
     });
 
-    const response = await postForm(agent, '/api/pengajuan', DATA, berkas(['skp']));
+    const response = await postForm(agent, url(id), DATA, berkas(['skp']));
     expect(response.status).toBe(200);
     expect(spy.mock.calls).toEqual([[[old.filePath]]]);
   });
@@ -306,16 +310,17 @@ describe('Pengajuan Usulan (PRD 5.3)', () => {
   });
 
   it('FR-PU-4 saves in steps, then submits with one log', async () => {
-    await postForm(agent, '/api/pengajuan', DATA, berkas(KEYS.slice(0, 4)));
+    const draft = await postForm(agent, '/api/pengajuan', DATA, berkas(KEYS.slice(0, 4)));
+    const { id } = draft.body as { id: number };
     const response = await postForm(
       agent,
-      '/api/pengajuan',
+      url(id),
       { ...DATA, aksi: 'kirim' },
       berkas(KEYS.slice(4)),
     );
     expect([response.status, response.body]).toEqual([
       200,
-      { message: 'Usulan berhasil dikirim! Pantau statusnya di halaman ini.' },
+      { id, message: 'Usulan berhasil dikirim! Pantau statusnya di Pelacakan Status.' },
     ]);
 
     const usulan = await usulanOf();
@@ -331,11 +336,11 @@ describe('Pengajuan Usulan (PRD 5.3)', () => {
   it.each<StatusKey>(['verifikasi', 'disetujui', 'ditetapkan'])(
     'FR-PU-5 is read-only in %s, with the files',
     async (status) => {
-      await createUsulanWithFiles(app, pegawai, status);
+      const { id } = await createUsulanWithFiles(app, pegawai, status);
       const before = await usulanOf();
       const files = storedFiles();
 
-      const response = await postForm(agent, '/api/pengajuan', DATA, berkas(['skp']));
+      const response = await postForm(agent, url(id), DATA, berkas(['skp']));
       expect([response.status, response.body]).toEqual([
         422,
         { message: 'Usulan Anda sedang diproses dan tidak dapat diubah.' },
@@ -343,7 +348,7 @@ describe('Pengajuan Usulan (PRD 5.3)', () => {
       expect(await usulanOf()).toEqual(before);
       expect(storedFiles()).toEqual(files);
 
-      const page = await view();
+      const page = await view(id);
       expect(page.form).toBeNull();
       expect(page.usulan?.statusKey).toBe(status);
       expect(page.berkas?.every((slot) => slot.file !== null)).toBe(true);
@@ -357,7 +362,7 @@ describe('Pengajuan Usulan (PRD 5.3)', () => {
       data: { pemeriksaan: 'perlu_perbaikan', catatan: 'Buram' },
     });
 
-    const page = await view();
+    const page = await view(id);
     expect(page.usulan).toMatchObject({ statusKey: 'perbaikan', catatan: 'Ganti SKP' });
     expect(page.form).not.toBeNull();
     expect(page.berkas?.filter((slot) => slot.file?.perluPerbaikan)).toMatchObject([
@@ -365,17 +370,17 @@ describe('Pengajuan Usulan (PRD 5.3)', () => {
     ]);
 
     // "Kirim Usulan" is for drafts only
-    const kirim = await postForm(agent, '/api/pengajuan', { ...DATA, aksi: 'kirim' });
+    const kirim = await postForm(agent, url(id), { ...DATA, aksi: 'kirim' });
     expect([kirim.status, kirim.body]).toEqual([
       422,
       { message: 'Gunakan tombol "Kirim ulang" untuk mengirim perbaikan.' },
     ]);
 
-    const simpan = await postForm(agent, '/api/pengajuan', { ...DATA, nomorSurat: '002/BARU' });
+    const simpan = await postForm(agent, url(id), { ...DATA, nomorSurat: '002/BARU' });
     expect(simpan.status).toBe(200);
     expect(await usulanOf()).toMatchObject({ nomorSurat: '002/BARU', statusKey: 'perbaikan' });
 
-    const resubmit = await post(agent, '/api/pengajuan/kirim-ulang');
+    const resubmit = await post(agent, `${url(id)}/kirim-ulang`);
     expect([resubmit.status, resubmit.body]).toEqual([
       200,
       { message: 'Usulan berhasil dikirim ulang dan menunggu verifikasi.' },
@@ -387,31 +392,92 @@ describe('Pengajuan Usulan (PRD 5.3)', () => {
 
   it('FR-PU-5 refuses kirim-ulang outside perbaikan and with missing files', async () => {
     const message = 'Kirim ulang hanya dapat dilakukan saat status Perbaikan.';
-    const nothing = await post(agent, '/api/pengajuan/kirim-ulang');
-    expect([nothing.status, nothing.body]).toEqual([422, { message }]);
+    expect((await post(agent, '/api/pengajuan/99999/kirim-ulang')).status).toBe(404);
 
     const { id } = await createUsulanWithFiles(app, pegawai, 'verifikasi');
-    const submitted = await post(agent, '/api/pengajuan/kirim-ulang');
+    const submitted = await post(agent, `${url(id)}/kirim-ulang`);
     expect([submitted.status, submitted.body]).toEqual([422, { message }]);
 
     await prisma.usulan.update({ where: { id }, data: { statusKey: 'perbaikan' } });
     await prisma.usulanBerkas.deleteMany({ where: { usulanId: id, jenisPersyaratan: 'skp' } });
-    const incomplete = await post(agent, '/api/pengajuan/kirim-ulang');
+    const incomplete = await post(agent, `${url(id)}/kirim-ulang`);
     expect(incomplete.status).toBe(422);
     expect((incomplete.body as { message: string }).message).toContain('Penilaian Kinerja');
     expect((await usulanOf()).statusLogs).toEqual([]);
   });
 
-  it('FR-PU-6 allows a new proposal only after the previous one is selesai', async () => {
-    const { id } = await createUsulanWithFiles(app, pegawai, 'disetujui');
-    expect((await postForm(agent, '/api/pengajuan', DATA)).status).toBe(422);
-    expect(await countOf()).toBe(1);
+  it('FR-PU-6 runs many proposals at once, but one open per JF and jenis', async () => {
+    const lama = await createUsulanWithFiles(app, pegawai, 'disetujui');
+    const kedua = await postForm(agent, '/api/pengajuan', {
+      ...DATA,
+      jenisUsulan: 'Konsultasi JF',
+    });
+    expect(kedua.status).toBe(200);
+    const ketiga = await postForm(agent, '/api/pengajuan', {
+      ...DATA,
+      jabatanFungsional: 'Pranata Komputer',
+    });
+    expect(ketiga.status).toBe(200);
+    expect(await countOf()).toBe(3);
 
-    await prisma.usulan.update({ where: { id }, data: { statusKey: 'selesai' } });
-    expect(await view()).toMatchObject({ usulan: null, previousSelesai: true });
+    // Statistisi + Inpassing is still open in the first one
+    const sama = await postForm(agent, '/api/pengajuan', DATA);
+    expect([sama.status, sama.body]).toEqual([422, { message: SAMA }]);
+    // Nor can a draft be changed into it
+    const { id } = ketiga.body as { id: number };
+    const ubah = await postForm(agent, url(id), DATA);
+    expect([ubah.status, ubah.body]).toEqual([422, { message: SAMA }]);
+
+    await prisma.usulan.update({ where: { id: lama.id }, data: { statusKey: 'selesai' } });
     expect((await postForm(agent, '/api/pengajuan', DATA)).status).toBe(200);
-    expect(await countOf()).toBe(2);
-    expect((await usulanOf()).statusKey).toBeNull();
+    expect(await countOf()).toBe(4);
+  });
+
+  it('FR-PU-6 lists the own proposals, newest change first, without the drafts of an Admin', async () => {
+    const admin = await createUser(app, ACTORS.admin_satker);
+    const selesai = await createUsulanWithFiles(app, pegawai, 'selesai', {
+      updatedAt: new Date('2026-01-01T00:00:00Z'),
+    });
+    const perbaikan = await createUsulanWithFiles(app, pegawai, 'perbaikan', {
+      jenisUsulan: 'Konsultasi JF',
+      updatedAt: new Date('2026-03-01T00:00:00Z'),
+    });
+    const olehAdmin = await createUsulanWithFiles(app, pegawai, 'verifikasi', {
+      submittedById: admin.id,
+      jabatanFungsional: 'Perencana',
+      updatedAt: new Date('2026-02-01T00:00:00Z'),
+    });
+    await createUsulanWithFiles(app, pegawai, null, {
+      submittedById: admin.id,
+      jabatanFungsional: 'Arsiparis',
+    });
+
+    const { data, canCreate } = (await agent.get('/api/pengajuan').expect(200)).body as {
+      data: { id: number; statusKey: string; editable: boolean; submittedByOther: boolean }[];
+      canCreate: boolean;
+    };
+    expect(canCreate).toBe(true);
+    expect(
+      data.map(({ id, statusKey, editable, submittedByOther }) => [
+        id,
+        statusKey,
+        editable,
+        submittedByOther,
+      ]),
+    ).toEqual([
+      [perbaikan.id, 'perbaikan', true, false],
+      [olehAdmin.id, 'verifikasi', false, true],
+      [selesai.id, 'selesai', false, false],
+    ]);
+  });
+
+  it("FR-PU-6 gives 404 for another pegawai's proposal", async () => {
+    const other = await createUser(app);
+    const { id } = await createUsulanWithFiles(app, other, 'perbaikan');
+    await agent.get(url(id)).expect(404);
+    expect((await postForm(agent, url(id), DATA)).status).toBe(404);
+    expect((await post(agent, `${url(id)}/kirim-ulang`)).status).toBe(404);
+    expect((await usulanOf(other)).statusKey).toBe('perbaikan');
   });
 
   it('FR-PU-6 creates one proposal when two requests arrive together', async () => {
@@ -419,8 +485,8 @@ describe('Pengajuan Usulan (PRD 5.3)', () => {
       postForm(agent, '/api/pengajuan', DATA, berkas(['skp'])),
       postForm(agent, '/api/pengajuan', DATA, berkas(['skp'])),
     ]);
-    // The second one either updates the new draft or is refused; its files are never orphans
-    expect(responses.map((response) => response.status)).toContain(200);
+    // Same JF and jenis: one is created and the other refused; its files are never orphans
+    expect(responses.map((response) => response.status).sort()).toEqual([200, 422]);
     expect(await countOf()).toBe(1);
     const inUse = await prisma.usulanBerkas.findMany({ select: { filePath: true } });
     const paths = inUse.map((row) => row.filePath);
@@ -433,18 +499,19 @@ describe('Pengajuan Usulan (PRD 5.3)', () => {
   it('FR-PU-6 makes a proposal of an Admin Satker read-only, and hides the files of its draft', async () => {
     const admin = await createUser(app, ACTORS.admin_satker);
     const { id } = await createUsulanWithFiles(app, pegawai, null, { submittedById: admin.id });
-    const draft = await view();
-    expect(draft).toMatchObject({ submittedByOther: true, form: null, berkas: null });
+    // Its draft stays hidden until it is sent
+    await agent.get(url(id)).expect(404);
 
     await prisma.usulan.update({ where: { id }, data: { statusKey: 'perbaikan' } });
-    const fix = await view();
+    const fix = await view(id);
+    expect(fix.submittedByOther).toBe(true);
     expect([fix.form, fix.berkas?.length]).toEqual([null, 8]);
 
     const before = await usulanOf();
     const message = 'Hanya pengaju usulan yang dapat melakukan tindakan ini.';
-    const store = await postForm(agent, '/api/pengajuan', DATA, berkas(['skp']));
+    const store = await postForm(agent, url(id), DATA, berkas(['skp']));
     expect([store.status, store.body]).toEqual([403, { message }]);
-    const resubmit = await post(agent, '/api/pengajuan/kirim-ulang');
+    const resubmit = await post(agent, `${url(id)}/kirim-ulang`);
     expect([resubmit.status, resubmit.body]).toEqual([403, { message }]);
     expect(await usulanOf()).toEqual(before);
   });
@@ -476,8 +543,9 @@ describe('Pengajuan Usulan (PRD 5.3)', () => {
 
       const responses = [
         await denied.get('/api/pengajuan'),
+        await denied.get('/api/pengajuan/baru'),
         await postForm(denied, '/api/pengajuan', { ...DATA, aksi: 'kirim' }, berkas(KEYS)),
-        await post(denied, '/api/pengajuan/kirim-ulang'),
+        await post(denied, '/api/pengajuan/1/kirim-ulang'),
         await post(denied, '/api/pengajuan/sinkron'),
       ];
       for (const response of responses) {
@@ -493,9 +561,16 @@ describe('Pengajuan Usulan (PRD 5.3)', () => {
       const daerah = await signedIn(app, user);
       const { id } = await createUsulanWithFiles(app, user, 'perbaikan');
 
-      expect((await view(daerah)).form).not.toBeNull();
-      expect((await postForm(daerah, '/api/pengajuan', DATA, berkas(['skp']))).status).toBe(200);
-      expect((await post(daerah, '/api/pengajuan/kirim-ulang')).status).toBe(200);
+      expect((await view(id, daerah)).form).not.toBeNull();
+      expect((await postForm(daerah, url(id), DATA, berkas(['skp']))).status).toBe(200);
+      // Finishing their own is all: no new proposal
+      const baru = await postForm(daerah, '/api/pengajuan', {
+        ...DATA,
+        jenisUsulan: 'Konsultasi JF',
+      });
+      expect([baru.status, baru.body]).toEqual([403, { message: DAERAH }]);
+      await daerah.get('/api/pengajuan/baru').expect(403);
+      expect((await post(daerah, `${url(id)}/kirim-ulang`)).status).toBe(200);
       expect((await usulanOf(user)).statusKey).toBe('verifikasi');
 
       await prisma.usulan.update({ where: { id }, data: { statusKey: 'selesai' } });
@@ -507,11 +582,13 @@ describe('Pengajuan Usulan (PRD 5.3)', () => {
     it('FR-SATKER-6 blocks a Pegawai Daerah whose proposal an Admin Satker submitted', async () => {
       const user = await createUser(app, ACTORS.pegawai_daerah);
       const admin = await createUser(app, ACTORS.admin_satker);
-      await createUsulanWithFiles(app, user, 'perbaikan', { submittedById: admin.id });
+      const { id } = await createUsulanWithFiles(app, user, 'perbaikan', {
+        submittedById: admin.id,
+      });
       const daerah = await signedIn(app, user);
 
       await daerah.get('/api/pengajuan').expect(403);
-      expect((await post(daerah, '/api/pengajuan/kirim-ulang')).status).toBe(403);
+      expect((await post(daerah, `${url(id)}/kirim-ulang`)).status).toBe(403);
       expect((await usulanOf(user)).statusKey).toBe('perbaikan');
     });
 
@@ -548,8 +625,10 @@ describe('Pengajuan Usulan (PRD 5.3)', () => {
     });
 
     it('PRD 7 allows 20 uploads per minute per user', async () => {
+      // Another JF each time: two open ones for the same JF and jenis are refused
       for (let i = 0; i < 20; i += 1) {
-        expect((await postForm(agent, '/api/pengajuan', DATA)).status).toBe(200);
+        const data = { ...DATA, jabatanFungsional: JABATAN_FUNGSIONAL[i] };
+        expect((await postForm(agent, '/api/pengajuan', data)).status).toBe(200);
       }
       const response = await postForm(agent, '/api/pengajuan', DATA);
       expect([response.status, response.body]).toEqual([

@@ -58,9 +58,9 @@ Super Admin dapat mengembalikan status ke tahap sebelumnya (rollback) dengan ala
 
 ## 🧩 Modul
 
-- **Pengajuan Usulan** (`/pengajuan`): sinkron data SIMPEG/SIASN, entri data, upload 8 berkas persyaratan (PDF, maks 5 MB), kirim / kirim ulang.
+- **Pengajuan Usulan** (`/pengajuan`): daftar usulan milik sendiri dan **Ajukan Usulan Baru** (`/pengajuan/baru`, lalu `/pengajuan/:id`): sinkron data SIMPEG/SIASN, entri data, upload 8 berkas persyaratan (PDF, maks 5 MB), kirim / kirim ulang. Pegawai Pusat dan Admin Provinsi boleh mengajukan lebih dari satu usulan sekaligus untuk satu pegawai, asalkan tidak ada dua usulan yang belum selesai dengan jabatan fungsional **dan** jenis usulan yang sama.
 - **Pengajuan oleh Admin Satker** (`/satker/pengajuan`, `/satker/pelacakan`): pilih pegawai dalam provinsi, buat, perbaiki, dan kirim ulang usulan, lalu pantau usulan yang diajukan sendiri.
-- **Pelacakan Status** (`/pelacakan-status`): tracker, riwayat status, hasil MS/TMS, preview dan unduh surat usulan serta sertifikat UKOM.
+- **Pelacakan Status** (`/pelacakan-status`): daftar semua usulan terkirim, termasuk yang diajukan Admin Provinsi, lalu per usulan (`/pelacakan-status/:id`): tracker, riwayat status, hasil MS/TMS, preview dan unduh surat usulan serta sertifikat UKOM.
 - **Pelaporan Angka Kredit** (`/pelaporan-angka-kredit`): angka kredit dari Harmonis (driver `fake`, `HARMONIS_DRIVER`), sinkron ulang, kirim laporan tahunan dengan bukti PDF, status review, kirim ulang laporan yang perlu perbaikan, dan riwayat per tahun. Untuk semua Pegawai, hanya data milik sendiri.
 - **Review Pelaporan Angka Kredit** (`/laporan-angka-kredit`): laporan semua pegawai dengan filter tahun, status, satker, provinsi, dan nama/NIP; review Diterima atau Perlu Perbaikan (catatan wajib). Untuk Tim JF dan Super Admin.
 - **Tabulasi** (`/tabulasi`): rekap usulan per satker dan status, dikelompokkan per provinsi, dengan filter JF dan tahun serta Ekspor CSV. Untuk Tim JF dan Super Admin.
@@ -218,7 +218,7 @@ Asumsi berikut dipakai sebagai default dan **masih menunggu konfirmasi pemilik**
 | 5   | Jenis dan ukuran file                                                         | PDF saja; 5 MB untuk berkas usulan, 10 MB untuk regulasi  |
 | 6   | Hasil MS/TMS, catatan, dan file lama setelah kirim ulang atau rollback        | Tetap disimpan, seperti versi Laravel                     |
 | 7   | Bolehkah pegawai membuka berkas draf Admin Satker yang belum dikirim?         | Tidak                                                     |
-| 8   | Rollback dari `selesai` saat pegawai sudah punya usulan aktif yang lebih baru | Ditolak dengan 422 (versi Laravel tidak memeriksa)        |
+| 8   | Rollback dari `selesai` saat pegawai sudah punya usulan aktif yang lebih baru | Diizinkan, karena pegawai boleh punya beberapa usulan     |
 | 9   | Konten placeholder (tautan admin dummy, angka hero, kartu kontak)             | Dipertahankan apa adanya                                  |
 | 10  | Apakah stack ini diterima oleh pihak yang nanti menjadi host?                 | Bukan penghalang untuk prototipe                          |
 

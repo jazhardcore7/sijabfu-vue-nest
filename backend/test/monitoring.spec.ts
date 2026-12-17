@@ -363,13 +363,14 @@ describe('Monitoring Progress UKOM (PRD 5.6)', () => {
       expect(await logs(usulan)).toEqual([]);
     });
 
-    it('FR-MON-5 from selesai is refused when a newer proposal is active (PRD 13.8)', async () => {
+    it('FR-MON-5 from selesai is allowed although a newer proposal is active', async () => {
+      // A pegawai may have many proposals at once (FR-PU-6); PRD 13.8 no longer applies
       const pegawai = await createUser(app);
       const usulan = await createUsulan(app, pegawai, 'selesai');
       await createUsulan(app, pegawai, null);
       const response = await rollback(usulan, { keStatus: 'ditetapkan', alasan: 'x' });
-      expect(response.status).toBe(422);
-      expect(await usulanNow(usulan)).toEqual(usulan);
+      expect(response.status).toBe(200);
+      expect((await usulanNow(usulan)).statusKey).toBe('ditetapkan');
     });
 
     it('FR-MON-5 gives Tim JF 403', async () => {

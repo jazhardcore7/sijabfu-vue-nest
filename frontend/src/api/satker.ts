@@ -11,7 +11,8 @@ export interface PegawaiListData {
     unitKerja: string | null;
     satkerLabel: string;
     satkerKode: string | null;
-    hasActive: boolean;
+    /** Proposals that are not selesai; they do not stop a new one (FR-SATKER-9). */
+    activeCount: number;
   }[];
   meta: PageMeta;
   /** Null when the Admin has no province. */

@@ -14,8 +14,11 @@ import LaporanAngkaKreditPage from '../pages/LaporanAngkaKreditPage.vue';
 import LoginPage from '../pages/LoginPage.vue';
 import MessengerPage from '../pages/MessengerPage.vue';
 import MonitoringPage from '../pages/MonitoringPage.vue';
+import PelacakanDetailPage from '../pages/PelacakanDetailPage.vue';
 import PelacakanPage from '../pages/PelacakanPage.vue';
+import PengajuanBaruPage from '../pages/PengajuanBaruPage.vue';
 import PengajuanPage from '../pages/PengajuanPage.vue';
+import PengajuanUsulanPage from '../pages/PengajuanUsulanPage.vue';
 import PilihPegawaiPage from '../pages/PilihPegawaiPage.vue';
 import RegulasiPage from '../pages/RegulasiPage.vue';
 import SatkerPelacakanDetailPage from '../pages/SatkerPelacakanDetailPage.vue';
@@ -88,6 +91,23 @@ export const routes: RouteRecordRaw[] = [
       page('dashboard', 'dashboard', 'Dashboard', undefined, undefined, DashboardPage),
       page('alur-layanan', 'alur-layanan', 'Alur Layanan', undefined, undefined, AlurLayananPage),
       page('pengajuan', 'pengajuan', 'Pengajuan Usulan', ['pegawai'], undefined, PengajuanPage),
+      // A pegawai may have many proposals at once (FR-PU-6)
+      page(
+        'pengajuan/baru',
+        'pengajuan.create',
+        'Pengajuan Usulan',
+        ['pegawai'],
+        'Usulan Baru',
+        PengajuanBaruPage,
+      ),
+      page(
+        'pengajuan/:id',
+        'pengajuan.edit',
+        'Pengajuan Usulan',
+        ['pegawai'],
+        undefined,
+        PengajuanUsulanPage,
+      ),
       page(
         'pelacakan-status',
         'pelacakan-status',
@@ -95,6 +115,14 @@ export const routes: RouteRecordRaw[] = [
         ['pegawai'],
         undefined,
         PelacakanPage,
+      ),
+      page(
+        'pelacakan-status/:id',
+        'pelacakan-status.show',
+        'Pelacakan Status',
+        ['pegawai'],
+        'Detail Pelacakan Status',
+        PelacakanDetailPage,
       ),
       page(
         'pelaporan-angka-kredit',
@@ -281,7 +309,8 @@ export function createAppRouter(history: RouterHistory): Router {
 
     const allowed = !to.meta.roles || to.meta.roles.includes(auth.user.role);
     if (!allowed) return { name: 'forbidden' };
-    if (to.name === 'pengajuan' && auth.user.submitDenied) {
+    const pengajuan = ['pengajuan', 'pengajuan.create', 'pengajuan.edit'];
+    if (pengajuan.includes(String(to.name)) && auth.user.submitDenied) {
       useFlashStore().show('error', auth.user.submitDenied);
       return { name: 'forbidden' };
     }
